@@ -69,6 +69,7 @@ public final class ZyonHud {
         if (s.reachHud) info.add(String.format(Locale.ROOT, "Reach: %.2f", ZyonModules.lastReach));
         if (s.critHud) info.add(ZyonModules.critReady ? "CRIT: pronto" : "CRIT: --");
         if (s.autoCrystal || s.cpvpAll) info.add("Crystal: " + ZyonModules.crystalStatus);
+        if (s.autoBridge) info.add("Ponte: " + ZyonModules.bridgeStatus);
         for (String l : info) {
             ctx.drawText(tr, l, 4, y, TEXT, true);
             y += 10;

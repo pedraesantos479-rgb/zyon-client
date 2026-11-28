@@ -50,6 +50,7 @@ public final class ZyonModules {
     private static BlockPos nukerTarget;
     private static int nukerPrevSlot = -1;
     public static String crystalStatus = "-";
+    public static String bridgeStatus = "-";
     private static ArmorStandEntity fcStand;
     private static ClientWorld fcWorld;
     private static double fcX, fcY, fcZ;
@@ -780,24 +781,46 @@ public final class ZyonModules {
     }
 
     private static void autoBridge(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, DiscoverySettings s) {
-        if (!s.autoBridge) return;
+        if (!s.autoBridge) {
+            bridgeStatus = "-";
+            return;
+        }
         if (bridgeTimer-- > 0) return;
-        if (!p.isOnGround()) return;
         int slot = findBuildBlock(p);
-        if (slot < 0) return;
-        Vec3d vel = p.getVelocity();
-        BlockPos[] cands = {
-                BlockPos.ofFloored(p.getX(), p.getY() - 1.0, p.getZ()),
-                BlockPos.ofFloored(p.getX() + vel.x * 3.0, p.getY() - 1.0, p.getZ() + vel.z * 3.0)
-        };
+        if (slot < 0) {
+            bridgeStatus = "sem bloco na hotbar";
+            return;
+        }
+
+        // direcao em que voce quer andar (teclas), nao a velocidade: funciona agachado na borda
+        double yaw = Math.toRadians(p.getYaw());
+        double f = (mc.options.forwardKey.isPressed() ? 1 : 0) - (mc.options.backKey.isPressed() ? 1 : 0);
+        double st = (mc.options.rightKey.isPressed() ? 1 : 0) - (mc.options.leftKey.isPressed() ? 1 : 0);
+        double mx = -Math.sin(yaw) * f - Math.cos(yaw) * st;
+        double mz = Math.cos(yaw) * f - Math.sin(yaw) * st;
+        double len = Math.sqrt(mx * mx + mz * mz);
+        if (len > 0) {
+            mx /= len;
+            mz /= len;
+        }
+        int by = MathHelper.floor(p.getY() - 1.0);
+        List<BlockPos> cands = new ArrayList<>();
+        cands.add(new BlockPos(MathHelper.floor(p.getX()), by, MathHelper.floor(p.getZ())));
+        if (len > 0) {
+            cands.add(new BlockPos(MathHelper.floor(p.getX() + mx * 0.9), by, MathHelper.floor(p.getZ() + mz * 0.9)));
+        }
+        boolean anyAir = false;
         for (BlockPos pos : cands) {
             if (!w.getBlockState(pos).isAir()) continue;
+            anyAir = true;
             if (!w.getOtherEntities((Entity) null, new Box(pos)).isEmpty()) continue;
             if (placeBlock(mc, p, w, pos, slot, false)) {
                 bridgeTimer = delayTicks(s.bridgeSpeed);
+                bridgeStatus = "colocando";
                 return;
             }
         }
+        bridgeStatus = anyAir ? "sem bloco de apoio ao lado" : "chao ok";
     }
 
     private static boolean placeBlock(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, BlockPos pos, int slot, boolean rotate) {
