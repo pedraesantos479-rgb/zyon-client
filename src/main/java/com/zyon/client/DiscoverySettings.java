@@ -28,6 +28,7 @@ public final class DiscoverySettings {
     public int selfProtection = 70;      // % de reducao por encantamentos (so na estimativa)
     public boolean antiSuicide = true;   // nao age se a estimativa mata voce
     public boolean cpvpPlayersOnly = true;
+    public boolean silentRotation = true; // camera nao mexe, so o boneco (servidor)
     public int cpvpSpeed = 6;            // 1..10 (barra de velocidade)
 
     // Combate 2
@@ -107,6 +108,36 @@ public final class DiscoverySettings {
     public boolean xray = false;
     public boolean xrayRare = true;
     public int xrayRange = 16;
+
+    // ---- novos (atualizacao 13) ----
+    public boolean friendsProtected = true;
+    public boolean autoArmor = false;
+    public boolean safeWalk = false;
+    public boolean antiAfk = false;
+    public int afkSeconds = 30;
+    public boolean maceHelper = false;
+    public boolean windCharge = false;
+    public boolean trajectories = false;
+    public boolean breadcrumbs = false;
+    public boolean waypointMarkers = true;
+    public boolean deathMarker = true;
+    public int hudLX = 4, hudLY = 4;     // bloco da esquerda
+    public int hudRX = -1, hudRY = 4;    // bloco da direita (-1 = canto direito)
+    public int hudKX = -1, hudKY = -1;   // teclas (-1 = padrao)
+
+    // ---- extras (atualizacao 14) ----
+    public boolean autoTool = false;
+    public boolean fastPlace = false;
+    public boolean chestStealer = false;
+    public int stealerSpeed = 5;
+    public boolean noFall = false;
+    public boolean fly = false;
+    public int flySpeed = 4;
+    public boolean autoWalk = false;
+    public boolean autoGapple = false;
+    public int gappleHealth = 10;
+    public int guiTheme = 0;
+    public int guiOpacity = 92;
 
     public boolean anyScannerEnabled() {
         return baseFinder || chunkFinder || amethystScanner;

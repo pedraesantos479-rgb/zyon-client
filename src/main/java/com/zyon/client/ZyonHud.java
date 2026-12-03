@@ -45,12 +45,13 @@ public final class ZyonHud {
         int sh = mc.getWindow().getScaledHeight();
 
         // ---- coluna esquerda: modulos ativos + informacoes ----
-        int y = 4;
+        int lx = Math.max(0, Math.min(sw - 20, s.hudLX));
+        int y = Math.max(0, Math.min(sh - 12, s.hudLY));
         if (s.hudModules) {
-            ctx.drawText(tr, "Zyon", 4, y, ACCENT, true);
+            ctx.drawText(tr, "Zyon", lx, y, ACCENT, true);
             y += 11;
             for (String n : activeModules(s)) {
-                ctx.drawText(tr, n, 4, y, TEXT, true);
+                ctx.drawText(tr, n, lx, y, TEXT, true);
                 y += 10;
             }
             y += 4;
@@ -70,24 +71,32 @@ public final class ZyonHud {
         if (s.critHud) info.add(ZyonModules.critReady ? "CRIT: pronto" : "CRIT: --");
         if (s.autoCrystal || s.cpvpAll) info.add("Crystal: " + ZyonModules.crystalStatus);
         if (s.autoBridge) info.add("Ponte: " + ZyonModules.bridgeStatus);
+        if (s.deathMarker && ZyonData.death != null
+                && ZyonData.death.dim().equals(w.getRegistryKey().getValue().toString())) {
+            ZyonData.Waypoint d = ZyonData.death;
+            double ddx = d.x() + 0.5 - p.getX();
+            double ddz = d.z() + 0.5 - p.getZ();
+            info.add("Morte: " + d.x() + " " + d.y() + " " + d.z() + " (" + (int) Math.sqrt(ddx * ddx + ddz * ddz) + "m)");
+        }
         for (String l : info) {
-            ctx.drawText(tr, l, 4, y, TEXT, true);
+            ctx.drawText(tr, l, lx, y, TEXT, true);
             y += 10;
         }
 
         // ---- coluna direita: achados do scanner + contadores CPvP ----
-        int ry = 4;
+        int rx = s.hudRX < 0 ? sw - 4 : Math.min(sw, s.hudRX);
+        int ry = Math.max(0, Math.min(sh - 12, s.hudRY));
         if (s.hudFindings && s.anyScannerEnabled()) {
             List<DiscoveryScanner.Finding> list = new ArrayList<>(ZyonClient.SCANNER.findings().values());
             list.sort((a, b) -> Integer.compare(b.count(), a.count()));
             String title = "Achados";
-            ctx.drawText(tr, title, sw - 4 - tr.getWidth(title), ry, ACCENT, true);
+            ctx.drawText(tr, title, rx - tr.getWidth(title), ry, ACCENT, true);
             ry += 11;
             int shown = 0;
             for (DiscoveryScanner.Finding f : list) {
                 if (shown++ >= 6) break;
                 String line = f.label() + " x" + f.count() + "  (" + f.pos().getX() + ", " + f.pos().getZ() + ")";
-                ctx.drawText(tr, line, sw - 4 - tr.getWidth(line), ry, TEXT, true);
+                ctx.drawText(tr, line, rx - tr.getWidth(line), ry, TEXT, true);
                 ry += 10;
             }
             ry += 4;
@@ -101,7 +110,7 @@ public final class ZyonHud {
         if (s.holeHud) cnt.add("Hole: " + hole(w, p));
         if (s.explosionDmg) cnt.add(explosion(w, p));
         for (String l : cnt) {
-            ctx.drawText(tr, l, sw - 4 - tr.getWidth(l), ry, TEXT, true);
+            ctx.drawText(tr, l, rx - tr.getWidth(l), ry, TEXT, true);
             ry += 10;
         }
 
@@ -145,8 +154,8 @@ public final class ZyonHud {
 
         // ---- keystrokes ----
         if (s.hudKeystrokes) {
-            int bx = sw - 66;
-            int by = sh - 72;
+            int bx = Math.max(0, Math.min(sw - 62, s.hudKX < 0 ? sw - 66 : s.hudKX));
+            int by = Math.max(0, Math.min(sh - 62, s.hudKY < 0 ? sh - 72 : s.hudKY));
             key(ctx, tr, "W", bx + 21, by, mc.options.forwardKey);
             key(ctx, tr, "A", bx, by + 21, mc.options.leftKey);
             key(ctx, tr, "S", bx + 21, by + 21, mc.options.backKey);
@@ -214,13 +223,25 @@ public final class ZyonHud {
         ctx.drawText(tr, label, x + w / 2 - tr.getWidth(label) / 2, y + 5, 0xFFFFFFFF, false);
     }
 
-    private static List<String> activeModules(DiscoverySettings s) {
+    static List<String> activeModules(DiscoverySettings s) {
         List<String> l = new ArrayList<>();
         if (s.killAura) l.add("KillAura");
         if (s.autoCrystal) l.add("AutoCrystal");
         if (s.autoObsidian) l.add("AutoObsidian");
         if (s.autoTotem) l.add("AutoTotem");
         if (s.autoBridge) l.add("AutoBridge");
+        if (s.autoArmor) l.add("AutoArmor");
+        if (s.safeWalk) l.add("SafeWalk");
+        if (s.maceHelper) l.add("Mace");
+        if (s.windCharge) l.add("WindCharge");
+        if (s.antiAfk) l.add("AntiAFK");
+        if (s.autoTool) l.add("AutoTool");
+        if (s.fastPlace) l.add("FastPlace");
+        if (s.noFall) l.add("NoFall");
+        if (s.fly) l.add("Fly");
+        if (s.chestStealer) l.add("ChestStealer");
+        if (s.autoWalk) l.add("AutoWalk");
+        if (s.autoGapple) l.add("AutoGapple");
         if (s.xray) l.add("X-Ray");
         if (s.nuker) l.add("Nuker");
         if (s.freecam) l.add("Freecam");

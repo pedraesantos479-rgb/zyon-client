@@ -1,6 +1,7 @@
 package com.zyon.client;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -19,6 +20,9 @@ public final class ZyonClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ZyonData.loadAll();
+        ZyonCommands.register();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> ZyonData.saveAll());
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.zyon.open_gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
                 KeyBinding.Category.MISC

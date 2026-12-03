@@ -12,6 +12,7 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.LivingEntity;
@@ -23,11 +24,15 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -48,6 +53,18 @@ public final class ZyonModules {
     private static int totemTimer;
     private static int bridgeTimer;
     private static BlockPos nukerTarget;
+    private static boolean wasDead;
+    private static boolean safeSneaking;
+    private static int armorTimer;
+    private static int windTimer;
+    private static int afkTimer;
+    private static boolean afkJump;
+    private static int stealTimer;
+    private static int flyTick;
+    private static boolean autoWalkOn;
+    private static boolean gapEating;
+    private static int gapSlot;
+    private static int gapPrev;
     private static int nukerPrevSlot = -1;
     public static String crystalStatus = "-";
     public static String bridgeStatus = "-";
@@ -94,6 +111,7 @@ public final class ZyonModules {
         if (p == null || w == null) return;
         DiscoverySettings s = ZyonClient.SETTINGS;
 
+        trackDeath(w, p);
         if (s.autoRespawn && p.isDead()) {
             p.requestRespawn();
             return;
@@ -107,14 +125,27 @@ public final class ZyonModules {
         ZyonEsp.tickXray(p, w, s);
         zoom(mc, s);
         freecamTick(mc, p, w, s);
+        ZyonEsp.recordTrail(p, s);
+        antiAfk(mc, p, s);
+        noFall(p, s);
+        fly(mc, p, s);
+        autoWalk(mc, s);
+        chestStealer(mc, p, s);
         autoRefill(mc, p, s);
 
         if (mc.currentScreen != null || mc.interactionManager == null) {
             if (eating) stopEat(mc, p);
+            if (gapEating) stopGap(mc, p);
             return;
         }
         autoTotem(mc, p, s);
         autoBridge(mc, p, w, s);
+        safeWalk(mc, p, w, s);
+        autoArmor(mc, p, s);
+        autoTool(mc, p, w, s);
+        fastPlace(mc, p, s);
+        autoGapple(mc, p, s);
+        maceHelper(mc, p, w, s);
         nuker(mc, p, w, s);
         killAura(mc, p, w, s);
         triggerBot(mc, p, s);
@@ -299,20 +330,22 @@ public final class ZyonModules {
         double r = s.killAuraRange;
         List<LivingEntity> list = w.getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(r),
                 e -> e != p && e.isAlive() && !e.isSpectator() && p.distanceTo(e) <= r
+                        && !ZyonData.isFriend(e)
                         && (!s.killAuraPlayersOnly || e instanceof PlayerEntity));
         if (list.isEmpty()) return;
         LivingEntity t = list.stream().min(Comparator.comparingDouble(e -> p.distanceTo(e))).get();
-        faceTarget(p, t, 1.0f);
         if (p.getAttackCooldownProgress(0.5f) < 0.95f) return;
+        rotateTo(p, s, t.getBoundingBox().getCenter());
         mc.interactionManager.attackEntity(p, t);
         p.swingHand(Hand.MAIN_HAND);
         markAttack();
+        rotateBack(p, s);
     }
 
     private static void triggerBot(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
         if (!s.triggerBot) return;
         Entity e = mc.targetedEntity;
-        if (!(e instanceof LivingEntity le) || !le.isAlive() || le == p) return;
+        if (!(e instanceof LivingEntity le) || !le.isAlive() || le == p || ZyonData.isFriend(le)) return;
         if (s.killAuraPlayersOnly && !(le instanceof PlayerEntity)) return;
         if (p.getAttackCooldownProgress(0.5f) < 0.95f) return;
         mc.interactionManager.attackEntity(p, le);
@@ -354,8 +387,8 @@ public final class ZyonModules {
         }
         if (crystalTimer-- > 0) return;
         crystalTimer = delayTicks(s.cpvpSpeed);
-        double placeRange = Math.min(s.crystalRange, 4.5);
-        double breakRange = Math.min(s.crystalRange, 4.0);
+        double placeRange = Math.min(s.crystalRange, 5.0);
+        double breakRange = Math.min(s.crystalRange + 0.5, 5.0);
 
         LivingEntity target = nearestLiving(p, w, 10, s.cpvpPlayersOnly);
         if (target == null) {
@@ -367,83 +400,402 @@ public final class ZyonModules {
             return;
         }
 
-        // 1) quebra o crystal que mais machuca o alvo (e e seguro pra voce)
+        boolean rotated = false;
+
+        // 1) quebra os crystals ao alcance (os mais perto do alvo primeiro)
         List<EndCrystalEntity> crystals = w.getEntitiesByClass(EndCrystalEntity.class,
-                target.getBoundingBox().expand(8),
+                p.getBoundingBox().expand(breakRange),
                 c -> c.isAlive() && p.distanceTo(c) <= breakRange);
-        EndCrystalEntity bestC = null;
-        double bestScore = -1e9;
-        int unsafe = 0;
-        for (EndCrystalEntity c : crystals) {
-            if (!selfSafe(w, p, c.getX(), c.getY(), c.getZ(), s)) {
-                unsafe++;
-                continue;
-            }
-            double score = explosionDamage(w, target, c.getX(), c.getY(), c.getZ());
-            if (score > bestScore) {
-                bestScore = score;
-                bestC = c;
-            }
-        }
-        if (bestC != null) {
-            lookAtPoint(p, bestC.getBoundingBox().getCenter());
-            mc.interactionManager.attackEntity(p, bestC);
+        crystals.sort(Comparator.comparingDouble(c -> c.distanceTo(target)));
+        List<EndCrystalEntity> broken = new ArrayList<>();
+        int maxBreaks = s.cpvpSpeed >= 8 ? 2 : 1;
+        for (int i = 0; i < crystals.size() && i < maxBreaks; i++) {
+            EndCrystalEntity c = crystals.get(i);
+            rotateTo(p, s, c.getBoundingBox().getCenter());
+            rotated = true;
+            mc.interactionManager.attackEntity(p, c);
             p.swingHand(Hand.MAIN_HAND);
             markAttack();
+            broken.add(c);
             crystalStatus = "quebrando";
-            if (s.cpvpSpeed < 9) return;
         }
 
-        // 2) coloca crystal na melhor base
+        // 2) coloca crystal na base livre mais perto do alvo (pode ser a mesma de onde acabou de quebrar:
+        //    o servidor processa o ataque antes da colocacao)
         boolean offhand = p.getOffHandStack().isOf(Items.END_CRYSTAL);
         int slot = findHotbar(p, Items.END_CRYSTAL);
         if (!offhand && slot < 0) {
+            if (rotated) rotateBack(p, s);
             crystalStatus = "sem crystal na hotbar";
             return;
         }
         BlockPos tp = target.getBlockPos();
         BlockPos best = null;
-        double bestPlace = -1e9;
-        int bases = 0, inRange = 0, safe = 0, dmgOk = 0;
+        double bestD = 1e9;
+        int bases = 0;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dy = -2; dy <= 1; dy++) {
                 for (int dz = -3; dz <= 3; dz++) {
                     BlockPos pos = tp.add(dx, dy, dz);
-                    if (!isCrystalBase(w, pos)) continue;
+                    if (!baseUsable(w, pos, broken)) continue;
                     bases++;
                     double cx = pos.getX() + 0.5;
                     double cy = pos.getY() + 1.0;
                     double cz = pos.getZ() + 0.5;
                     double dEye = Math.sqrt(sq(cx - p.getX()) + sq(cy - p.getEyeY()) + sq(cz - p.getZ()));
                     if (dEye > placeRange) continue;
-                    inRange++;
-                    if (!selfSafe(w, p, cx, cy, cz, s)) continue;
-                    safe++;
-                    double tdmg = explosionDamage(w, target, cx, cy, cz);
-                    if (tdmg < s.minTargetDamage) continue;
-                    dmgOk++;
-                    double score = tdmg - selfDamage(w, p, cx, cy, cz, s) * 0.5;
-                    if (score > bestPlace) {
-                        bestPlace = score;
+                    double dSelf = Math.sqrt(sq(cx - p.getX()) + sq(cz - p.getZ()));
+                    if (dSelf < 1.2 && Math.abs(cy - p.getY()) < 2.0) continue;
+                    double d = sq(cx - target.getX()) + sq(cy - target.getY()) + sq(cz - target.getZ());
+                    if (d < bestD) {
+                        bestD = d;
                         best = pos;
                     }
                 }
             }
         }
         if (best == null) {
-            if (bestC == null) {
-                crystalStatus = bases == 0 ? "sem base (obsidian) perto do alvo"
-                        : "bases " + bases + " | alcance " + inRange + " | seguras " + safe + " | dano ok " + dmgOk;
+            if (rotated) rotateBack(p, s);
+            if (broken.isEmpty()) {
+                crystalStatus = bases == 0 ? "sem base livre (obsidian/bedrock) perto do alvo" : "base fora de alcance";
             }
             return;
         }
         if (!offhand) selectSlot(p, slot);
         Vec3d hitVec = Vec3d.ofCenter(best).add(0, 0.5, 0);
-        lookAtPoint(p, hitVec);
+        rotateTo(p, s, hitVec);
+        rotated = true;
         Hand hand = offhand ? Hand.OFF_HAND : Hand.MAIN_HAND;
         mc.interactionManager.interactBlock(p, hand, new BlockHitResult(hitVec, Direction.UP, best, false));
         p.swingHand(hand);
+        if (rotated) rotateBack(p, s);
         crystalStatus = "colocando";
+    }
+
+    /** Base valida: obsidian/bedrock, 2 blocos livres em cima e nada no lugar (crystals que vamos quebrar contam como livre). */
+    private static boolean baseUsable(ClientWorld w, BlockPos pos, List<EndCrystalEntity> broken) {
+        BlockState st = w.getBlockState(pos);
+        if (!(st.isOf(Blocks.OBSIDIAN) || st.isOf(Blocks.BEDROCK))) return false;
+        BlockPos a = pos.up();
+        if (!w.getBlockState(a).isAir() || !w.getBlockState(a.up()).isAir()) return false;
+        Box box = new Box(a.getX(), a.getY(), a.getZ(), a.getX() + 1, a.getY() + 2, a.getZ() + 1);
+        for (Entity e : w.getOtherEntities((Entity) null, box)) {
+            if (e instanceof EndCrystalEntity && broken.contains(e)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    // ---------- Morte, Anti AFK, Safe Walk, Auto Armor, Mace ----------
+
+    private static void trackDeath(ClientWorld w, ClientPlayerEntity p) {
+        boolean dead = p.isDead() || p.getHealth() <= 0.0f;
+        if (dead && !wasDead) {
+            ZyonData.death = new ZyonData.Waypoint("Morte", w.getRegistryKey().getValue().toString(),
+                    p.getBlockX(), p.getBlockY(), p.getBlockZ());
+            ZyonData.saveLists();
+        }
+        wasDead = dead;
+    }
+
+    private static void antiAfk(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
+        if (afkJump) {
+            mc.options.jumpKey.setPressed(false);
+            afkJump = false;
+        }
+        if (!s.antiAfk) {
+            afkTimer = 0;
+            return;
+        }
+        if (++afkTimer >= Math.max(5, s.afkSeconds) * 20) {
+            afkTimer = 0;
+            mc.options.jumpKey.setPressed(true);
+            afkJump = true;
+            p.swingHand(Hand.MAIN_HAND);
+        }
+    }
+
+    private static void safeWalk(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, DiscoverySettings s) {
+        if (!s.safeWalk || s.autoBridge) {
+            if (safeSneaking) {
+                mc.options.sneakKey.setPressed(false);
+                safeSneaking = false;
+            }
+            return;
+        }
+        boolean edge = false;
+        if (p.isOnGround() && !mc.options.jumpKey.isPressed()) {
+            double yaw = Math.toRadians(p.getYaw());
+            double f = (mc.options.forwardKey.isPressed() ? 1 : 0) - (mc.options.backKey.isPressed() ? 1 : 0);
+            double st = (mc.options.rightKey.isPressed() ? 1 : 0) - (mc.options.leftKey.isPressed() ? 1 : 0);
+            double mx = -Math.sin(yaw) * f - Math.cos(yaw) * st;
+            double mz = Math.cos(yaw) * f - Math.sin(yaw) * st;
+            double len = Math.sqrt(mx * mx + mz * mz);
+            if (len > 0) {
+                mx /= len;
+                mz /= len;
+                BlockPos ahead = new BlockPos(MathHelper.floor(p.getX() + mx * 0.6),
+                        MathHelper.floor(p.getY() - 1.0), MathHelper.floor(p.getZ() + mz * 0.6));
+                edge = w.getBlockState(ahead).isAir() && w.getBlockState(ahead.down()).isAir();
+            }
+        }
+        if (edge) {
+            mc.options.sneakKey.setPressed(true);
+            safeSneaking = true;
+        } else if (safeSneaking) {
+            mc.options.sneakKey.setPressed(false);
+            safeSneaking = false;
+        }
+    }
+
+    private static final Item[][] ARMOR_RANK = {
+            {Items.NETHERITE_HELMET, Items.DIAMOND_HELMET, Items.IRON_HELMET, Items.CHAINMAIL_HELMET,
+                    Items.GOLDEN_HELMET, Items.TURTLE_HELMET, Items.LEATHER_HELMET},
+            {Items.NETHERITE_CHESTPLATE, Items.DIAMOND_CHESTPLATE, Items.IRON_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE,
+                    Items.GOLDEN_CHESTPLATE, Items.LEATHER_CHESTPLATE},
+            {Items.NETHERITE_LEGGINGS, Items.DIAMOND_LEGGINGS, Items.IRON_LEGGINGS, Items.CHAINMAIL_LEGGINGS,
+                    Items.GOLDEN_LEGGINGS, Items.LEATHER_LEGGINGS},
+            {Items.NETHERITE_BOOTS, Items.DIAMOND_BOOTS, Items.IRON_BOOTS, Items.CHAINMAIL_BOOTS,
+                    Items.GOLDEN_BOOTS, Items.LEATHER_BOOTS}
+    };
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
+    /** Veste sozinho a melhor peca do inventario nos espacos de armadura vazios. */
+    private static void autoArmor(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.autoArmor || armorTimer-- > 0) return;
+        armorTimer = 6;
+        for (int k = 0; k < 4; k++) {
+            if (!p.getEquippedStack(ARMOR_SLOTS[k]).isEmpty()) continue;
+            int bestSlotId = -1;
+            int bestRank = 99;
+            for (int i = 0; i < 36; i++) {
+                ItemStack st = p.getInventory().getStack(i);
+                if (st.isEmpty()) continue;
+                for (int r = 0; r < ARMOR_RANK[k].length; r++) {
+                    if (st.isOf(ARMOR_RANK[k][r]) && r < bestRank) {
+                        bestRank = r;
+                        bestSlotId = i < 9 ? 36 + i : i;
+                    }
+                }
+            }
+            if (bestSlotId >= 0) {
+                mc.interactionManager.clickSlot(p.playerScreenHandler.syncId, bestSlotId, 0,
+                        SlotActionType.QUICK_MOVE, p);
+                return;
+            }
+        }
+    }
+
+    /** Wind Charge para o alto + Mace na queda em cima do alvo. */
+    private static void maceHelper(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, DiscoverySettings s) {
+        if (windTimer > 0) windTimer--;
+        if (!(s.maceHelper || s.windCharge)) return;
+        PlayerEntity target = nearestEnemy(p, w, 7);
+        if (target == null) return;
+        if (s.windCharge && p.isOnGround() && windTimer <= 0) {
+            int slot = findHotbar(p, Items.WIND_CHARGE);
+            if (slot >= 0) {
+                int prev = p.getInventory().getSelectedSlot();
+                selectSlot(p, slot);
+                sendLook(p, p.getYaw(), 90.0f);
+                mc.interactionManager.interactItem(p, Hand.MAIN_HAND);
+                p.swingHand(Hand.MAIN_HAND);
+                sendLook(p, p.getYaw(), p.getPitch());
+                selectSlot(p, prev);
+                windTimer = 20;
+            }
+        }
+        if (s.maceHelper && !p.isOnGround() && p.fallDistance > 1.5 && p.distanceTo(target) <= 4.5) {
+            int slot = findHotbar(p, Items.MACE);
+            if (slot >= 0) {
+                int prev = p.getInventory().getSelectedSlot();
+                selectSlot(p, slot);
+                rotateTo(p, s, target.getBoundingBox().getCenter());
+                mc.interactionManager.attackEntity(p, target);
+                p.swingHand(Hand.MAIN_HAND);
+                markAttack();
+                rotateBack(p, s);
+                selectSlot(p, prev);
+            }
+        }
+    }
+
+    // ---------- Extras: Auto Tool, Fast Place, NoFall, Fly, Chest Stealer, Auto Walk, Auto Gapple ----------
+
+    private static int bestToolSlot(ClientPlayerEntity p, BlockState st) {
+        int cur = p.getInventory().getSelectedSlot();
+        float best = p.getInventory().getStack(cur).getMiningSpeedMultiplier(st);
+        int bestSlot = -1;
+        for (int i = 0; i < 9; i++) {
+            float sp = p.getInventory().getStack(i).getMiningSpeedMultiplier(st);
+            if (sp > best + 0.01f) {
+                best = sp;
+                bestSlot = i;
+            }
+        }
+        return bestSlot;
+    }
+
+    /** Ao minerar, troca para a melhor ferramenta da hotbar. */
+    private static void autoTool(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, DiscoverySettings s) {
+        if (!s.autoTool || s.nuker || !mc.options.attackKey.isPressed()) return;
+        if (!(mc.crosshairTarget instanceof BlockHitResult bhr) || bhr.getType() != HitResult.Type.BLOCK) return;
+        int slot = bestToolSlot(p, w.getBlockState(bhr.getBlockPos()));
+        if (slot >= 0) selectSlot(p, slot);
+    }
+
+    /** Coloca blocos todo tick enquanto o botao de usar esta apertado. */
+    private static void fastPlace(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.fastPlace || !mc.options.useKey.isPressed()) return;
+        if (!(p.getMainHandStack().getItem() instanceof BlockItem)) return;
+        if (!(mc.crosshairTarget instanceof BlockHitResult bhr) || bhr.getType() != HitResult.Type.BLOCK) return;
+        mc.interactionManager.interactBlock(p, Hand.MAIN_HAND, bhr);
+        p.swingHand(Hand.MAIN_HAND);
+    }
+
+    private static void sendOnGround(ClientPlayerEntity p, boolean ground) {
+        try {
+            Class<?> c = PlayerMoveC2SPacket.OnGroundOnly.class;
+            Object pkt;
+            try {
+                pkt = c.getConstructor(boolean.class, boolean.class).newInstance(ground, p.horizontalCollision);
+            } catch (NoSuchMethodException e) {
+                pkt = c.getConstructor(boolean.class).newInstance(ground);
+            }
+            p.networkHandler.sendPacket((Packet<?>) pkt);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Avisa o servidor que voce esta no chao durante a queda (sem dano de queda). */
+    private static void noFall(ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.noFall) return;
+        if (!p.isOnGround() && p.fallDistance > 2.5 && p.getVelocity().y < -0.3) sendOnGround(p, true);
+    }
+
+    /** Voo por velocidade: pular sobe, agachar desce, WASD move. */
+    private static void fly(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.fly || s.freecam || mc.currentScreen != null) return;
+        double spd = 0.1 * Math.max(1, Math.min(10, s.flySpeed));
+        double yaw = Math.toRadians(p.getYaw());
+        double f = (mc.options.forwardKey.isPressed() ? 1 : 0) - (mc.options.backKey.isPressed() ? 1 : 0);
+        double st = (mc.options.rightKey.isPressed() ? 1 : 0) - (mc.options.leftKey.isPressed() ? 1 : 0);
+        double mx = -Math.sin(yaw) * f - Math.cos(yaw) * st;
+        double mz = Math.cos(yaw) * f - Math.sin(yaw) * st;
+        double len = Math.sqrt(mx * mx + mz * mz);
+        if (len > 1.0) {
+            mx /= len;
+            mz /= len;
+        }
+        double vy = ((mc.options.jumpKey.isPressed() ? 1 : 0) - (mc.options.sneakKey.isPressed() ? 1 : 0)) * spd;
+        if (vy == 0 && ++flyTick % 20 == 0) vy = -0.04;   // empurrao leve: evita o kick por "voar"
+        p.setVelocity(mx * spd, vy, mz * spd);
+        p.fallDistance = 0;
+    }
+
+    /** Ao abrir um bau, move os itens para o seu inventario. */
+    private static void chestStealer(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.chestStealer || mc.interactionManager == null) return;
+        if (!(p.currentScreenHandler instanceof GenericContainerScreenHandler gh)) return;
+        if (stealTimer-- > 0) return;
+        stealTimer = delayTicks(s.stealerSpeed);
+        int n = gh.getRows() * 9;
+        int count = s.stealerSpeed >= 9 ? 4 : (s.stealerSpeed >= 6 ? 2 : 1);
+        for (int i = 0; i < n && count > 0; i++) {
+            if (!gh.slots.get(i).getStack().isEmpty()) {
+                mc.interactionManager.clickSlot(gh.syncId, i, 0, SlotActionType.QUICK_MOVE, p);
+                count--;
+            }
+        }
+    }
+
+    private static void autoWalk(MinecraftClient mc, DiscoverySettings s) {
+        if (s.autoWalk && mc.currentScreen == null) {
+            mc.options.forwardKey.setPressed(true);
+            autoWalkOn = true;
+        } else if (autoWalkOn) {
+            mc.options.forwardKey.setPressed(false);
+            autoWalkOn = false;
+        }
+    }
+
+    private static boolean isGapple(ItemStack st) {
+        return st.isOf(Items.GOLDEN_APPLE) || st.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+    }
+
+    /** Come maca dourada quando a vida cai abaixo do limite. */
+    private static void autoGapple(MinecraftClient mc, ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.autoGapple) {
+            if (gapEating) stopGap(mc, p);
+            return;
+        }
+        double hp = p.getHealth() + p.getAbsorptionAmount();
+        if (gapEating) {
+            if (hp >= s.gappleHealth + 6 || !isGapple(p.getInventory().getStack(gapSlot))) {
+                stopGap(mc, p);
+            } else {
+                selectSlot(p, gapSlot);
+                mc.options.useKey.setPressed(true);
+            }
+            return;
+        }
+        if (hp <= s.gappleHealth && !p.isUsingItem() && !eating) {
+            for (int i = 0; i < 9; i++) {
+                if (isGapple(p.getInventory().getStack(i))) {
+                    gapPrev = p.getInventory().getSelectedSlot();
+                    gapSlot = i;
+                    selectSlot(p, i);
+                    gapEating = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void stopGap(MinecraftClient mc, ClientPlayerEntity p) {
+        mc.options.useKey.setPressed(false);
+        selectSlot(p, gapPrev);
+        gapEating = false;
+    }
+
+    // ---------- Rotacao silenciosa: o servidor ve o boneco girar, a sua camera nao mexe ----------
+
+    private static void sendLook(ClientPlayerEntity p, float yaw, float pitch) {
+        try {
+            Class<?> c = PlayerMoveC2SPacket.LookAndOnGround.class;
+            Object pkt;
+            try {
+                pkt = c.getConstructor(float.class, float.class, boolean.class, boolean.class)
+                        .newInstance(yaw, pitch, p.isOnGround(), p.horizontalCollision);
+            } catch (NoSuchMethodException e) {
+                pkt = c.getConstructor(float.class, float.class, boolean.class)
+                        .newInstance(yaw, pitch, p.isOnGround());
+            }
+            p.networkHandler.sendPacket((Packet<?>) pkt);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Gira para o ponto: silencioso (so pacote) ou mexendo a camera, conforme a opcao. */
+    private static void rotateTo(ClientPlayerEntity p, DiscoverySettings s, Vec3d c) {
+        double dx = c.x - p.getX();
+        double dy = c.y - p.getEyeY();
+        double dz = c.z - p.getZ();
+        double hd = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, hd));
+        if (s.silentRotation) {
+            sendLook(p, yaw, pitch);
+        } else {
+            p.setYaw(yaw);
+            p.setPitch(pitch);
+        }
+    }
+
+    /** Depois da acao, manda de volta a rotacao real da camera. */
+    private static void rotateBack(ClientPlayerEntity p, DiscoverySettings s) {
+        if (s.silentRotation) sendLook(p, p.getYaw(), p.getPitch());
     }
 
     private static void lookAtPoint(ClientPlayerEntity p, Vec3d c) {
@@ -469,7 +821,8 @@ public final class ZyonModules {
 
     public static LivingEntity nearestLiving(ClientPlayerEntity p, ClientWorld w, double r, boolean playersOnly) {
         List<LivingEntity> l = w.getEntitiesByClass(LivingEntity.class, p.getBoundingBox().expand(r),
-                e -> e != p && e.isAlive() && !e.isSpectator() && (!playersOnly || e instanceof PlayerEntity));
+                e -> e != p && e.isAlive() && !e.isSpectator() && !ZyonData.isFriend(e)
+                        && (!playersOnly || e instanceof PlayerEntity));
         LivingEntity best = null;
         double bd = 1e9;
         for (LivingEntity e : l) {
@@ -832,9 +1185,10 @@ public final class ZyonModules {
             Vec3d hitVec = Vec3d.ofCenter(n).add(face.getOffsetX() * 0.5, face.getOffsetY() * 0.5, face.getOffsetZ() * 0.5);
             int prev = p.getInventory().getSelectedSlot();
             selectSlot(p, slot);
-            if (rotate) lookAtPoint(p, hitVec);
+            if (rotate) rotateTo(p, ZyonClient.SETTINGS, hitVec);
             mc.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(hitVec, face, n, false));
             p.swingHand(Hand.MAIN_HAND);
+            if (rotate) rotateBack(p, ZyonClient.SETTINGS);
             selectSlot(p, prev);
             return true;
         }
@@ -877,7 +1231,7 @@ public final class ZyonModules {
         PlayerEntity best = null;
         double bd = 1e9;
         for (PlayerEntity e : w.getPlayers()) {
-            if (e == p || !e.isAlive() || e.isSpectator()) continue;
+            if (e == p || !e.isAlive() || e.isSpectator() || ZyonData.isFriend(e)) continue;
             double d = p.distanceTo(e);
             if (d > r || d >= bd) continue;
             best = e;

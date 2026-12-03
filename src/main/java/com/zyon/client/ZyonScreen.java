@@ -5,9 +5,12 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -15,21 +18,21 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 public final class ZyonScreen extends Screen {
-    private static final int HEADER = 34, SIDE = 88, ROW_H = 28, FOOT = 18;
-    private static final int BG = 0xF00B0E17;
-    private static final int SIDEBG = 0xFF0F1320;
-    private static final int CARD = 0xFF161B2B;
-    private static final int CARD_HOVER = 0xFF1E2540;
-    private static final int ACCENT = 0xFF7C5CFF;
-    private static final int ACCENT_LIGHT = 0xFFB59CFF;
+    private static final int HEADER = 38, SIDE = 92, ROW_H = 30, FOOT = 20, TITLE_H = 18;
+    private static final int[] INS = {4, 2, 1, 1};
+    private static final int CARD = 0xFF181A2B;
+    private static final int CARD_HOVER = 0xFF21243C;
+    private static final int OFF = 0xFF3A3F58;
     private static final int GREEN = 0xFF34D399;
-    private static final int OFF = 0xFF3A4156;
-    private static final int TEXT = 0xFFE6E9F2;
-    private static final int DIM = 0xFF7F889D;
-    private static final String[] TABS = {"Combate", "Crystal", "Jogador", "Mundo", "Visual", "HUD", "CPvP HUD", "Scanner"};
-    private static final String[] ICONS = {"C", "X", "J", "M", "V", "H", "P", "S"};
-    private static final int[] ICON_COLORS = {
-            0xFFEF4444, 0xFFF97316, 0xFF34D399, 0xFF22D3EE, 0xFF60A5FA, 0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA};
+    private static final int TEXT = 0xFFEDEFF7;
+    private static final int DIM = 0xFF8089A6;
+    private static final int[] THEMES = {0xFF7C5CFF, 0xFF3B82F6, 0xFF10B981, 0xFFEF4444, 0xFFF59E0B, 0xFFEC4899};
+    private static final String[] THEME_NAMES = {"Roxo", "Azul", "Verde", "Vermelho", "Laranja", "Rosa"};
+    private static final String[] TABS = {"Combate", "Crystal", "Jogador", "Mundo", "Visual", "HUD",
+            "CPvP HUD", "Scanner", "Extras", "Config"};
+    private static final String[] ICONS = {"C", "X", "J", "M", "V", "H", "P", "S", "E", "K"};
+    private static final int[] ICON_COLORS = {0xFFEF4444, 0xFFF97316, 0xFF34D399, 0xFF22D3EE, 0xFF60A5FA,
+            0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFFFB7185, 0xFF94A3B8};
 
     private static int tab = 0;
     private static int page = 0;
@@ -38,13 +41,14 @@ public final class ZyonScreen extends Screen {
     private int perCol, perPage, tabStep, tabH;
     private Row activeSlider;
     private int activeCx, activeCw;
+    private final Map<String, Float> anim = new HashMap<>();
 
     private static final class Row {
         final String name, desc;
-        final BooleanSupplier on;            // interruptor
-        final Supplier<String> value;        // ciclo
+        final BooleanSupplier on;
+        final Supplier<String> value;
         final Runnable click;
-        final IntSupplier geti;              // barra
+        final IntSupplier geti;
         final IntConsumer seti;
         final IntFunction<String> fmt;
         final int min, max, step;
@@ -78,6 +82,13 @@ public final class ZyonScreen extends Screen {
         return new Row(name, "", null, null, null, get, set, fmt, min, max, step);
     }
 
+    private static int next(int cur, int[] opts) {
+        for (int i = 0; i < opts.length; i++) {
+            if (opts[i] == cur) return opts[(i + 1) % opts.length];
+        }
+        return opts[0];
+    }
+
     private List<Row> rows() {
         DiscoverySettings s = ZyonClient.SETTINGS;
         List<Row> r = new ArrayList<>();
@@ -93,20 +104,20 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Aim Assist", "Ajuda a mirar", () -> s.aimAssist, () -> s.aimAssist = !s.aimAssist));
                 r.add(slider("Forca Aim", 5, 50, 5, () -> s.aimStrength, v -> s.aimStrength = v, v -> v + "%"));
                 r.add(toggle("Hit Sounds", "Som ao acertar", () -> s.hitSounds, () -> s.hitSounds = !s.hitSounds));
+                r.add(toggle("Mace helper", "Mace na queda no alvo", () -> s.maceHelper, () -> s.maceHelper = !s.maceHelper));
+                r.add(toggle("Wind Charge", "Impulso p/ cima perto", () -> s.windCharge, () -> s.windCharge = !s.windCharge));
+                r.add(toggle("Amigos protegidos", "Nao ataca (.friend add)", () -> s.friendsProtected,
+                        () -> s.friendsProtected = !s.friendsProtected));
             }
             case 1 -> {
                 r.add(toggle("CPvP Tudo-em-1", "Obsidian + Crystal", () -> s.cpvpAll, () -> s.cpvpAll = !s.cpvpAll));
                 r.add(toggle("Auto Crystal", "Poe e quebra crystals", () -> s.autoCrystal, () -> s.autoCrystal = !s.autoCrystal));
                 r.add(toggle("Auto Obsidian", "Poe a base do crystal", () -> s.autoObsidian, () -> s.autoObsidian = !s.autoObsidian));
-                r.add(toggle("So jogadores", "Desligue p/ testar em mobs", () -> s.cpvpPlayersOnly,
-                        () -> s.cpvpPlayersOnly = !s.cpvpPlayersOnly));
                 r.add(slider("Velocidade", 1, 10, 1, () -> s.cpvpSpeed, v -> s.cpvpSpeed = v, v -> v + "/10"));
                 r.add(slider("Alcance", 3, 6, 1, () -> s.crystalRange, v -> s.crystalRange = v, v -> v + " bl"));
-                r.add(slider("Dano minimo", 1, 12, 1, () -> s.minTargetDamage, v -> s.minTargetDamage = v, v -> v + " hp"));
-                r.add(slider("Dano max (voce)", 0, 40, 2, () -> s.maxSelfDamage, v -> s.maxSelfDamage = v,
-                        v -> v == 0 ? "sem limite" : v + " hp"));
-                r.add(slider("Protecao armadura", 0, 80, 10, () -> s.selfProtection, v -> s.selfProtection = v, v -> v + "%"));
-                r.add(toggle("Anti suicida", "Nao age se te mataria", () -> s.antiSuicide, () -> s.antiSuicide = !s.antiSuicide));
+                r.add(toggle("Camera parada", "So o boneco gira", () -> s.silentRotation, () -> s.silentRotation = !s.silentRotation));
+                r.add(toggle("So jogadores", "Desligue p/ testar em mobs", () -> s.cpvpPlayersOnly,
+                        () -> s.cpvpPlayersOnly = !s.cpvpPlayersOnly));
                 r.add(toggle("Auto Totem", "Totem na mao", () -> s.autoTotem, () -> s.autoTotem = !s.autoTotem));
                 r.add(slider("Totem quando", 0, 20, 2, () -> s.totemHealth, v -> s.totemHealth = v,
                         v -> v == 0 ? "sempre" : "<= " + v));
@@ -120,6 +131,10 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Auto Respawn", "Renasce sozinho", () -> s.autoRespawn, () -> s.autoRespawn = !s.autoRespawn));
                 r.add(toggle("Fullbright", "Ve no escuro", () -> s.fullbright, () -> s.fullbright = !s.fullbright));
                 r.add(toggle("Zoom", "Segure a tecla C", () -> s.zoom, () -> s.zoom = !s.zoom));
+                r.add(toggle("Auto Armor", "Veste a melhor peca", () -> s.autoArmor, () -> s.autoArmor = !s.autoArmor));
+                r.add(toggle("Safe Walk", "Agacha na borda", () -> s.safeWalk, () -> s.safeWalk = !s.safeWalk));
+                r.add(toggle("Anti AFK", "Pula sozinho", () -> s.antiAfk, () -> s.antiAfk = !s.antiAfk));
+                r.add(slider("Intervalo AFK", 10, 120, 10, () -> s.afkSeconds, v -> s.afkSeconds = v, v -> v + " s"));
             }
             case 3 -> {
                 r.add(toggle("Nuker", "Quebra blocos perto", () -> s.nuker, () -> s.nuker = !s.nuker));
@@ -147,6 +162,10 @@ public final class ZyonScreen extends Screen {
                 r.add(slider("Alcance ESP", 32, 128, 16, () -> s.espRange, v -> s.espRange = v, v -> v + " bl"));
                 r.add(toggle("HUD modulos", "Lista de ativos", () -> s.hudModules, () -> s.hudModules = !s.hudModules));
                 r.add(toggle("Mira custom", "Mira colorida", () -> s.customCrosshair, () -> s.customCrosshair = !s.customCrosshair));
+                r.add(toggle("Trajetoria", "Linha do arremesso", () -> s.trajectories, () -> s.trajectories = !s.trajectories));
+                r.add(toggle("Rastro", "Onde voce andou", () -> s.breadcrumbs, () -> s.breadcrumbs = !s.breadcrumbs));
+                r.add(toggle("Waypoints", "Marcadores (.wp add)", () -> s.waypointMarkers, () -> s.waypointMarkers = !s.waypointMarkers));
+                r.add(toggle("Marcador morte", "Onde voce morreu", () -> s.deathMarker, () -> s.deathMarker = !s.deathMarker));
             }
             case 5 -> {
                 r.add(toggle("FPS", "Quadros por segundo", () -> s.hudFps, () -> s.hudFps = !s.hudFps));
@@ -179,7 +198,7 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Aviso armadura", "Durabilidade baixa", () -> s.durabilityWarning,
                         () -> s.durabilityWarning = !s.durabilityWarning));
             }
-            default -> {
+            case 7 -> {
                 r.add(toggle("Base Finder", "Acha bases (pesado)", () -> s.baseFinder, () -> s.baseFinder = !s.baseFinder));
                 r.add(toggle("Chunk Finder", "Chunks com atividade", () -> s.chunkFinder, () -> s.chunkFinder = !s.chunkFinder));
                 r.add(toggle("Amethyst", "Procura ametista", () -> s.amethystScanner, () -> s.amethystScanner = !s.amethystScanner));
@@ -188,16 +207,89 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("HUD achados", "Resultados na tela", () -> s.hudFindings, () -> s.hudFindings = !s.hudFindings));
                 r.add(slider("Alcance scanner", 2, 8, 1, () -> s.rangeChunks, v -> s.rangeChunks = v, v -> v + " ch"));
             }
+            case 8 -> {
+                r.add(toggle("Auto Tool", "Melhor ferramenta ao minerar", () -> s.autoTool, () -> s.autoTool = !s.autoTool));
+                r.add(toggle("Fast Place", "Poe blocos todo tick", () -> s.fastPlace, () -> s.fastPlace = !s.fastPlace));
+                r.add(toggle("Chest Stealer", "Pega tudo do bau", () -> s.chestStealer, () -> s.chestStealer = !s.chestStealer));
+                r.add(slider("Velocidade stealer", 1, 10, 1, () -> s.stealerSpeed, v -> s.stealerSpeed = v, v -> v + "/10"));
+                r.add(toggle("NoFall", "Sem dano de queda", () -> s.noFall, () -> s.noFall = !s.noFall));
+                r.add(toggle("Fly", "Voo (pule=sobe, shift=desce)", () -> s.fly, () -> s.fly = !s.fly));
+                r.add(slider("Velocidade fly", 1, 10, 1, () -> s.flySpeed, v -> s.flySpeed = v, v -> v + "/10"));
+                r.add(toggle("Auto Walk", "Anda sozinho pra frente", () -> s.autoWalk, () -> s.autoWalk = !s.autoWalk));
+                r.add(toggle("Auto Gapple", "Come maca com vida baixa", () -> s.autoGapple, () -> s.autoGapple = !s.autoGapple));
+                r.add(slider("Vida do gapple", 4, 16, 2, () -> s.gappleHealth, v -> s.gappleHealth = v, v -> v + " hp"));
+            }
+            default -> {
+                r.add(cycle("Salvar agora", "Grava as configuracoes", () -> "salvar", () -> {
+                    ZyonData.saveAll();
+                    ZyonData.say("Tudo salvo.");
+                }));
+                for (int n = 1; n <= 3; n++) {
+                    final String pn = "perfil" + n;
+                    final int fn = n;
+                    r.add(cycle("Salvar perfil " + n, "Guarda o estado atual", () -> "salvar", () -> {
+                        ZyonData.saveSettings(pn);
+                        ZyonData.say("Perfil " + fn + " salvo.");
+                    }));
+                    r.add(cycle("Carregar perfil " + n, "Aplica o perfil", () -> "carregar", () -> {
+                        ZyonData.say(ZyonData.loadSettings(pn) ? "Perfil " + fn + " carregado." : "Perfil " + fn + " vazio.");
+                    }));
+                }
+                r.add(cycle("Tema", "Cor do menu", () -> THEME_NAMES[s.guiTheme % THEME_NAMES.length],
+                        () -> s.guiTheme = (s.guiTheme + 1) % THEME_NAMES.length));
+                r.add(slider("Opacidade", 40, 100, 10, () -> s.guiOpacity, v -> s.guiOpacity = v, v -> v + "%"));
+                r.add(cycle("Editar HUD", "Arraste os blocos", () -> "abrir",
+                        () -> MinecraftClient.getInstance().setScreen(new ZyonHudEditor())));
+                r.add(cycle("Resetar tudo", "Volta ao padrao", () -> "resetar", () -> {
+                    ZyonData.resetSettings();
+                    ZyonData.say("Configuracoes resetadas.");
+                }));
+            }
         }
         return r;
     }
 
     public ZyonScreen() { super(Text.literal("Zyon Client")); }
 
-    private int cardW() { return (W - SIDE - 16 - 6) / 2; }
-    private int cardX(int j) { return left + SIDE + 8 + (j / perCol) * (cardW() + 6); }
-    private int cardY(int j) { return top + HEADER + 8 + (j % perCol) * ROW_H; }
+    // ---------- desenho ----------
 
+    private static int lerp(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int aa = (int) (((a >>> 24) & 0xFF) + (((b >>> 24) & 0xFF) - ((a >>> 24) & 0xFF)) * t);
+        int rr = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
+        int gg = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
+        int bb = (int) ((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
+        return (aa << 24) | (rr << 16) | (gg << 8) | bb;
+    }
+
+    private static int alpha(int rgb, int a) { return (a << 24) | (rgb & 0xFFFFFF); }
+
+    private int accent() { return THEMES[Math.floorMod(ZyonClient.SETTINGS.guiTheme, THEMES.length)]; }
+
+    /** Retangulo com cantos arredondados. */
+    private void rrect(DrawContext ctx, int x1, int y1, int x2, int y2, int color) {
+        int h = y2 - y1;
+        int r = Math.min(INS.length, h / 2);
+        for (int k = 0; k < r; k++) {
+            int in = INS[k];
+            ctx.fill(x1 + in, y1 + k, x2 - in, y1 + k + 1, color);
+            ctx.fill(x1 + in, y2 - k - 1, x2 - in, y2 - k, color);
+        }
+        ctx.fill(x1, y1 + r, x2, y2 - r, color);
+    }
+
+    private void gradientPanel(DrawContext ctx, int x, int y, int w, int h, int top, int bottom) {
+        for (int i = 0; i < h; i++) {
+            int in = 0;
+            if (i < INS.length) in = INS[i];
+            else if (i >= h - INS.length) in = INS[h - 1 - i];
+            ctx.fill(x + in, y + i, x + w - in, y + i + 1, lerp(top, bottom, i / (float) h));
+        }
+    }
+
+    private int cardW() { return (W - SIDE - 20 - 6) / 2; }
+    private int cardX(int j) { return left + SIDE + 10 + (j / perCol) * (cardW() + 6); }
+    private int cardY(int j) { return top + HEADER + 8 + TITLE_H + (j % perCol) * ROW_H; }
     private int pages(int n) { return Math.max(1, (n + perPage - 1) / perPage); }
 
     private void sliderSet(Row row, int cx, int cw) {
@@ -212,20 +304,20 @@ public final class ZyonScreen extends Screen {
 
     @Override
     protected void init() {
-        W = Math.min(430, width - 12);
-        H = Math.min(250, height - 12);
+        W = Math.min(440, width - 12);
+        H = Math.min(262, height - 12);
         left = (width - W) / 2;
         top = (height - H) / 2;
-        perCol = Math.max(3, (H - HEADER - 8 - FOOT) / ROW_H);
+        perCol = Math.max(3, (H - HEADER - 8 - TITLE_H - FOOT) / ROW_H);
         perPage = perCol * 2;
-        tabStep = Math.max(18, Math.min(26, (H - HEADER - 12) / TABS.length));
+        tabStep = Math.max(18, Math.min(26, (H - HEADER - 14) / TABS.length));
         tabH = tabStep - 3;
 
         // botoes invisiveis (so recebem o toque); o visual e desenhado em render()
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
             addDrawableChild(ButtonWidget.builder(Text.empty(), b -> { tab = idx; page = 0; clearAndInit(); })
-                    .dimensions(left + 6, top + HEADER + 8 + i * tabStep, SIDE - 12, tabH).build());
+                    .dimensions(left + 8, top + HEADER + 10 + i * tabStep, SIDE - 12, tabH).build());
         }
         List<Row> rows = rows();
         int pgs = pages(rows.size());
@@ -249,24 +341,16 @@ public final class ZyonScreen extends Screen {
                     .dimensions(cx, cardY(j), cw, ROW_H - 3).build());
         }
         if (pgs > 1) {
-            int fy = top + H - FOOT;
+            int fy = top + H - FOOT - 2;
             addDrawableChild(ButtonWidget.builder(Text.empty(), b -> { page = Math.max(0, page - 1); clearAndInit(); })
-                    .dimensions(left + W - 84, fy, 24, 14).build());
+                    .dimensions(left + W - 92, fy, 28, 16).build());
             addDrawableChild(ButtonWidget.builder(Text.empty(), b -> { page = Math.min(pgs - 1, page + 1); clearAndInit(); })
-                    .dimensions(left + W - 30, fy, 24, 14).build());
+                    .dimensions(left + W - 40, fy, 28, 16).build());
         }
-    }
-
-    private void border(DrawContext ctx, int x1, int y1, int x2, int y2, int color) {
-        ctx.fill(x1, y1, x2, y1 + 1, color);
-        ctx.fill(x1, y2 - 1, x2, y2, color);
-        ctx.fill(x1, y1, x1 + 1, y2, color);
-        ctx.fill(x2 - 1, y1, x2, y2, color);
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        // arrastar a barra enquanto o dedo/botao esta pressionado
         if (activeSlider != null) {
             if (MinecraftClient.getInstance().mouse.wasLeftButtonClicked()) {
                 sliderSet(activeSlider, activeCx, activeCw);
@@ -277,100 +361,126 @@ public final class ZyonScreen extends Screen {
 
         super.render(ctx, mouseX, mouseY, delta);
 
+        DiscoverySettings S = ZyonClient.SETTINGS;
+        int acc = accent();
+        int accL = lerp(acc, 0xFFFFFFFF, 0.4f);
+        int op = Math.max(40, Math.min(100, S.guiOpacity)) * 255 / 100;
         int x0 = left, y0 = top;
-        ctx.fill(x0 + 3, y0 + 3, x0 + W + 3, y0 + H + 3, 0x66000000);
-        ctx.fill(x0, y0, x0 + W, y0 + H, BG);
-        for (int i = 0; i < HEADER; i++) {
-            int rr = 0x1A + (0x0E - 0x1A) * i / HEADER;
-            int gg = 0x14 + (0x10 - 0x14) * i / HEADER;
-            int bb = 0x3A + (0x1A - 0x3A) * i / HEADER;
-            ctx.fill(x0, y0 + i, x0 + W, y0 + i + 1, (0xFF << 24) | (rr << 16) | (gg << 8) | bb);
-        }
-        ctx.fill(x0, y0 + HEADER, x0 + W, y0 + HEADER + 1, ACCENT);
-        ctx.fill(x0 + 12, y0 + 11, x0 + 20, y0 + 19, ACCENT);
-        ctx.fill(x0 + 14, y0 + 13, x0 + 18, y0 + 17, 0xFFFFFFFF);
-        ctx.drawText(textRenderer, "ZYON", x0 + 26, y0 + 12, ACCENT_LIGHT, false);
-        ctx.drawText(textRenderer, "CLIENT", x0 + 58, y0 + 12, TEXT, false);
-        String ver = "1.21.11";
-        ctx.drawText(textRenderer, ver, x0 + W - 14 - textRenderer.getWidth(ver), y0 + 12, DIM, false);
-        border(ctx, x0, y0, x0 + W, y0 + H, 0xFF232A44);
 
-        ctx.fill(x0 + 1, y0 + HEADER + 1, x0 + SIDE, y0 + H - 1, SIDEBG);
+        // sombra, borda de acento e fundo em degrade
+        rrect(ctx, x0 + 2, y0 + 4, x0 + W + 2, y0 + H + 4, 0x55000000);
+        rrect(ctx, x0 - 1, y0 - 1, x0 + W + 1, y0 + H + 1, alpha(acc, 0x70));
+        gradientPanel(ctx, x0, y0, W, H, alpha(0x16162B, op), alpha(0x0A0A13, op));
+
+        // cabecalho
+        ctx.fill(x0 + 6, y0 + HEADER - 1, x0 + W - 6, y0 + HEADER, alpha(acc, 0x99));
+        rrect(ctx, x0 + 12, y0 + 9, x0 + 30, y0 + 27, acc);
+        ctx.drawText(textRenderer, Text.literal("Z").formatted(Formatting.BOLD), x0 + 18, y0 + 14, 0xFFFFFFFF, false);
+        ctx.drawText(textRenderer, Text.literal("ZYON").formatted(Formatting.BOLD), x0 + 38, y0 + 10, 0xFFFFFFFF, false);
+        ctx.drawText(textRenderer, "client 1.21.11", x0 + 38, y0 + 21, DIM, false);
+
+        String act = ZyonHud.activeModules(S).size() + " ativos";
+        int aw = textRenderer.getWidth(act) + 14;
+        rrect(ctx, x0 + W - 12 - aw, y0 + 11, x0 + W - 12, y0 + 27, alpha(GREEN, 0x33));
+        ctx.drawText(textRenderer, act, x0 + W - 12 - aw + 7, y0 + 15, GREEN, false);
+
+        // barra lateral
+        rrect(ctx, x0 + 6, y0 + HEADER + 6, x0 + SIDE, y0 + H - 6, 0x55000000);
         for (int i = 0; i < TABS.length; i++) {
-            int tx = x0 + 6, ty = y0 + HEADER + 8 + i * tabStep, tw = SIDE - 12;
+            int tx = x0 + 8, ty = y0 + HEADER + 10 + i * tabStep, tw = SIDE - 12;
             boolean sel = i == tab;
             boolean hov = mouseX >= tx && mouseX < tx + tw && mouseY >= ty && mouseY < ty + tabH;
-            ctx.fill(tx, ty, tx + tw, ty + tabH, sel ? 0xFF241C4A : (hov ? 0xFF1A2036 : SIDEBG));
-            if (sel) ctx.fill(tx, ty, tx + 2, ty + tabH, ACCENT);
+            if (sel) rrect(ctx, tx, ty, tx + tw, ty + tabH, alpha(acc, 0x55));
+            else if (hov) rrect(ctx, tx, ty, tx + tw, ty + tabH, 0x22FFFFFF);
+            if (sel) rrect(ctx, tx, ty + 3, tx + 3, ty + tabH - 3, acc);
             int iy = ty + (tabH - 12) / 2;
-            ctx.fill(tx + 8, iy, tx + 20, iy + 12, ICON_COLORS[i]);
-            ctx.drawText(textRenderer, ICONS[i], tx + 12, iy + 2, 0xFF0B0E17, false);
+            rrect(ctx, tx + 8, iy, tx + 20, iy + 12, ICON_COLORS[i]);
+            ctx.drawText(textRenderer, ICONS[i], tx + 12, iy + 2, 0xFF0B0B14, false);
             ctx.drawText(textRenderer, TABS[i], tx + 26, iy + 2, sel ? TEXT : DIM, false);
         }
 
+        // titulo da secao
         List<Row> rows = rows();
         int pgs = pages(rows.size());
         if (page >= pgs) page = pgs - 1;
+        int contentX = x0 + SIDE + 10;
+        ctx.drawText(textRenderer, Text.literal(TABS[tab]).formatted(Formatting.BOLD), contentX, y0 + HEADER + 9, TEXT, false);
+        String cnt = rows.size() + " opcoes";
+        ctx.drawText(textRenderer, cnt, x0 + W - 12 - textRenderer.getWidth(cnt), y0 + HEADER + 9, DIM, false);
+
+        // cartoes
         int cw = cardW();
         int start = page * perPage;
         for (int i = start; i < Math.min(rows.size(), start + perPage); i++) {
             Row row = rows.get(i);
             int j = i - start;
-            int cx = cardX(j), cy = cardY(j), ch = ROW_H - 3;
+            int cx = cardX(j), cy = cardY(j), ch = ROW_H - 4;
             boolean hov = mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + ch;
-            ctx.fill(cx, cy, cx + cw, cy + ch, hov ? CARD_HOVER : CARD);
+
+            float target = row.on != null && row.on.getAsBoolean() ? 1f : 0f;
+            String key = tab + ":" + row.name;
+            float cur = anim.getOrDefault(key, target);
+            cur += (target - cur) * 0.35f;
+            if (Math.abs(target - cur) < 0.02f) cur = target;
+            anim.put(key, cur);
+
+            int base = hov ? CARD_HOVER : CARD;
+            rrect(ctx, cx, cy, cx + cw, cy + ch, lerp(base, acc, 0.16f * cur));
 
             if (row.geti != null) {
                 int v = row.geti.getAsInt();
-                ctx.fill(cx, cy, cx + 2, cy + ch, ACCENT);
+                rrect(ctx, cx, cy + 3, cx + 3, cy + ch - 3, acc);
                 String vs = row.fmt.apply(v);
                 int vw = textRenderer.getWidth(vs);
-                ctx.drawText(textRenderer, textRenderer.trimToWidth(row.name, cw - vw - 22), cx + 8, cy + 3, TEXT, false);
-                ctx.drawText(textRenderer, vs, cx + cw - 8 - vw, cy + 3, ACCENT_LIGHT, false);
-                int tx1 = cx + 8, tx2 = cx + cw - 8, ty = cy + 16;
-                ctx.fill(tx1, ty, tx2, ty + 4, 0xFF2A3045);
+                ctx.drawText(textRenderer, textRenderer.trimToWidth(row.name, cw - vw - 24), cx + 9, cy + 4, TEXT, false);
+                ctx.drawText(textRenderer, vs, cx + cw - 9 - vw, cy + 4, accL, false);
+                int tx1 = cx + 9, tx2 = cx + cw - 9, ty = cy + 16;
+                rrect(ctx, tx1, ty, tx2, ty + 6, 0xFF2A2F47);
                 double frac = (v - row.min) / (double) Math.max(1, row.max - row.min);
-                int kx = tx1 + (int) Math.round(frac * (tx2 - tx1 - 4));
-                ctx.fill(tx1, ty, kx + 2, ty + 4, ACCENT);
-                ctx.fill(kx, ty - 2, kx + 4, ty + 6, 0xFFFFFFFF);
+                int kx = tx1 + (int) Math.round(frac * (tx2 - tx1 - 8));
+                if (kx > tx1 + 2) rrect(ctx, tx1, ty, kx + 4, ty + 6, acc);
+                rrect(ctx, kx, ty - 2, kx + 8, ty + 8, 0xFFFFFFFF);
                 continue;
             }
 
-            boolean on = row.on != null && row.on.getAsBoolean();
-            ctx.fill(cx, cy, cx + 2, cy + ch, row.on == null ? ACCENT : (on ? GREEN : OFF));
+            rrect(ctx, cx, cy + 3, cx + 3, cy + ch - 3, lerp(OFF, GREEN, cur));
             int rightW;
             if (row.on != null) {
-                int px = cx + cw - 8 - 28, py = cy + (ch - 14) / 2;
-                ctx.fill(px, py, px + 28, py + 14, on ? GREEN : OFF);
-                int kx = on ? px + 16 : px + 2;
-                ctx.fill(kx, py + 2, kx + 10, py + 12, 0xFFFFFFFF);
-                rightW = 40;
+                int px = cx + cw - 9 - 30, py = cy + (ch - 14) / 2;
+                rrect(ctx, px, py, px + 30, py + 14, lerp(0xFF3A3F58, GREEN, cur));
+                int kx = px + 2 + Math.round(16 * cur);
+                rrect(ctx, kx, py + 2, kx + 10, py + 12, 0xFFFFFFFF);
+                rightW = 42;
             } else {
                 String v = row.value.get();
-                int vw = textRenderer.getWidth(v) + 12;
-                int vx = cx + cw - 6 - vw, vy = cy + (ch - 14) / 2;
-                ctx.fill(vx, vy, vx + vw, vy + 14, 0xFF2A3045);
-                ctx.fill(vx, vy, vx + vw, vy + 1, ACCENT);
-                ctx.drawText(textRenderer, v, vx + 6, vy + 3, ACCENT_LIGHT, false);
-                rightW = vw + 10;
+                int vw = textRenderer.getWidth(v) + 14;
+                int vx = cx + cw - 7 - vw, vy = cy + (ch - 14) / 2;
+                rrect(ctx, vx, vy, vx + vw, vy + 14, alpha(acc, 0x44));
+                ctx.drawText(textRenderer, v, vx + 7, vy + 3, accL, false);
+                rightW = vw + 12;
             }
-            int maxText = cw - 10 - rightW;
-            ctx.drawText(textRenderer, textRenderer.trimToWidth(row.name, maxText), cx + 8, cy + 4, TEXT, false);
-            ctx.drawText(textRenderer, textRenderer.trimToWidth(row.desc, maxText), cx + 8, cy + 14, DIM, false);
+            int maxText = cw - 12 - rightW;
+            ctx.drawText(textRenderer, textRenderer.trimToWidth(row.name, maxText), cx + 9, cy + 4, TEXT, false);
+            ctx.drawText(textRenderer, textRenderer.trimToWidth(row.desc, maxText), cx + 9, cy + 15, DIM, false);
         }
 
-        int fy = y0 + H - FOOT;
-        ctx.drawText(textRenderer, "ESC fecha  |  arraste as barras", x0 + SIDE + 8, fy + 3, DIM, false);
+        // rodape
+        int fy = y0 + H - FOOT - 2;
+        ctx.drawText(textRenderer, "ESC fecha  |  arraste as barras", contentX, fy + 4, DIM, false);
         if (pgs > 1) {
-            boolean h1 = mouseX >= x0 + W - 84 && mouseX < x0 + W - 60 && mouseY >= fy && mouseY < fy + 14;
-            boolean h2 = mouseX >= x0 + W - 30 && mouseX < x0 + W - 6 && mouseY >= fy && mouseY < fy + 14;
-            ctx.fill(x0 + W - 84, fy, x0 + W - 60, fy + 14, h1 ? CARD_HOVER : CARD);
-            ctx.fill(x0 + W - 30, fy, x0 + W - 6, fy + 14, h2 ? CARD_HOVER : CARD);
-            ctx.drawText(textRenderer, "<", x0 + W - 74, fy + 3, ACCENT_LIGHT, false);
-            ctx.drawText(textRenderer, ">", x0 + W - 20, fy + 3, ACCENT_LIGHT, false);
+            boolean h1 = mouseX >= x0 + W - 92 && mouseX < x0 + W - 64 && mouseY >= fy && mouseY < fy + 16;
+            boolean h2 = mouseX >= x0 + W - 40 && mouseX < x0 + W - 12 && mouseY >= fy && mouseY < fy + 16;
+            rrect(ctx, x0 + W - 92, fy, x0 + W - 64, fy + 16, h1 ? alpha(acc, 0x66) : alpha(acc, 0x33));
+            rrect(ctx, x0 + W - 40, fy, x0 + W - 12, fy + 16, h2 ? alpha(acc, 0x66) : alpha(acc, 0x33));
+            ctx.drawText(textRenderer, "<", x0 + W - 80, fy + 4, TEXT, false);
+            ctx.drawText(textRenderer, ">", x0 + W - 28, fy + 4, TEXT, false);
             String pg = (page + 1) + "/" + pgs;
-            ctx.drawText(textRenderer, pg, x0 + W - 57 + (27 - textRenderer.getWidth(pg)) / 2 - 3, fy + 3, TEXT, false);
+            ctx.drawText(textRenderer, pg, x0 + W - 52 - textRenderer.getWidth(pg) / 2, fy + 4, TEXT, false);
         }
+    }
+
+    public void removed() {
+        ZyonData.saveSettings("current");
     }
 
     @Override

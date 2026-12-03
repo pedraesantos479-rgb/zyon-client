@@ -22,11 +22,13 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.WorldChunk;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +53,8 @@ public final class ZyonEsp {
     private static int scanTimer;
     private static volatile List<Spot> xrayList = new ArrayList<>();
     private static int xrayTimer;
+    private static final ArrayDeque<Vec3d> TRAIL = new ArrayDeque<>();
+    private static int trailTimer;
 
     // camera
     private static double cx, cy, cz, fx, fy, fz, rx, ry, rz, ux, uy, uz, scale;
@@ -161,7 +165,8 @@ public final class ZyonEsp {
         if (p == null || w == null) return;
         DiscoverySettings s = ZyonClient.SETTINGS;
         if (!(s.playerEsp || s.entityEsp || s.itemEsp || s.chestEsp || s.storageEsp
-                || s.nameTags || s.hitboxViz || s.xray)) return;
+                || s.nameTags || s.hitboxViz || s.xray || s.waypointMarkers || s.deathMarker
+                || s.trajectories || s.breadcrumbs)) return;
         if (!mc.options.getPerspective().isFirstPerson()) return;
 
         TextRenderer tr = mc.textRenderer;
@@ -196,7 +201,7 @@ public final class ZyonEsp {
                 double d = p.distanceTo(e);
                 if (d > range) continue;
                 Box b = lerpBox(e, delta);
-                if (s.playerEsp) drawTarget(ctx, b, PLAYER, true, s);
+                if (s.playerEsp) drawTarget(ctx, b, ZyonData.isFriend(e) ? 0xFF34D399 : PLAYER, true, s);
                 if (s.nameTags) nameTag(ctx, tr, e, b, d);
             }
         }
@@ -252,10 +257,122 @@ public final class ZyonEsp {
             }
         }
 
+        // waypoints e local da morte
+        if (s.waypointMarkers || s.deathMarker) {
+            String dim = w.getRegistryKey().getValue().toString();
+            if (s.waypointMarkers) {
+                for (ZyonData.Waypoint wp : ZyonData.WAYPOINTS) marker(ctx, tr, wp, dim, lp, 0xFF60A5FA);
+            }
+            if (s.deathMarker && ZyonData.death != null) marker(ctx, tr, ZyonData.death, dim, lp, 0xFFEF4444);
+        }
+
+        // rastro (breadcrumbs)
+        if (s.breadcrumbs) {
+            for (Vec3d v : TRAIL) {
+                double[] pt = project(v.x, v.y, v.z);
+                if (pt == null) continue;
+                int x = clamp(pt[0]);
+                int y = clamp(pt[1]);
+                ctx.fill(x - 1, y - 1, x + 2, y + 2, 0xFF7C5CFF);
+            }
+        }
+
+        // trajetoria do item na mao
+        if (s.trajectories) trajectory(ctx, p, w, delta);
+
         // hitbox 3D do alvo mais perto
         if (s.hitboxViz) {
             PlayerEntity t = ZyonModules.nearestEnemy(p, w, 12);
             if (t != null) wire(ctx, lerpBox(t, delta), WHITE);
+        }
+    }
+
+    public static void recordTrail(ClientPlayerEntity p, DiscoverySettings s) {
+        if (!s.breadcrumbs) {
+            if (!TRAIL.isEmpty()) TRAIL.clear();
+            return;
+        }
+        if (trailTimer-- > 0) return;
+        trailTimer = 4;
+        Vec3d pos = new Vec3d(p.getX(), p.getY() + 0.1, p.getZ());
+        Vec3d last = TRAIL.peekLast();
+        if (last == null || last.squaredDistanceTo(pos) > 0.25) {
+            TRAIL.addLast(pos);
+            if (TRAIL.size() > 500) TRAIL.pollFirst();
+        }
+    }
+
+    private static void marker(DrawContext ctx, TextRenderer tr, ZyonData.Waypoint wp, String dim, Vec3d from, int color) {
+        if (!wp.dim().equals(dim)) return;
+        double[] pt = project(wp.x() + 0.5, wp.y() + 1.5, wp.z() + 0.5);
+        if (pt == null) return;
+        int sx = clamp(pt[0]);
+        int sy = clamp(pt[1]);
+        if (sx < -50 || sx > sw + 50 || sy < -50 || sy > sh + 50) return;
+        double dx = wp.x() + 0.5 - from.x;
+        double dy = wp.y() + 0.5 - from.y;
+        double dz = wp.z() + 0.5 - from.z;
+        int dist = (int) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        ctx.fill(sx - 3, sy - 3, sx + 3, sy + 3, color);
+        String text = wp.name() + " " + dist + "m";
+        ctx.drawText(tr, text, sx - tr.getWidth(text) / 2, sy - 14, color, true);
+    }
+
+    private static void trajectory(DrawContext ctx, ClientPlayerEntity p, ClientWorld w, float delta) {
+        ItemStack st = p.getMainHandStack();
+        double v;
+        double g;
+        if (st.isOf(Items.ENDER_PEARL) || st.isOf(Items.SNOWBALL) || st.isOf(Items.EGG)) {
+            v = 1.5;
+            g = 0.03;
+        } else if (st.isOf(Items.SPLASH_POTION) || st.isOf(Items.LINGERING_POTION)) {
+            v = 0.5;
+            g = 0.05;
+        } else if (st.isOf(Items.WIND_CHARGE)) {
+            v = 1.5;
+            g = 0.0;
+        } else if (st.isOf(Items.BOW) && p.isUsingItem()) {
+            double f = p.getItemUseTime() / 20.0;
+            f = (f * f + f * 2.0) / 3.0;
+            if (f > 1.0) f = 1.0;
+            if (f < 0.1) return;
+            v = f * 3.0;
+            g = 0.05;
+        } else {
+            return;
+        }
+        double yaw = Math.toRadians(p.getYaw());
+        double pit = Math.toRadians(p.getPitch());
+        double vx = -Math.sin(yaw) * Math.cos(pit) * v;
+        double vy = -Math.sin(pit) * v;
+        double vz = Math.cos(yaw) * Math.cos(pit) * v;
+        Vec3d lp = p.getLerpedPos(delta);
+        double x = lp.x;
+        double y = lp.y + p.getEyeHeight(p.getPose()) - 0.1;
+        double z = lp.z;
+        double[] prev = project(x, y, z);
+        for (int i = 0; i < 80; i++) {
+            x += vx;
+            y += vy;
+            z += vz;
+            boolean hit = !w.getBlockState(BlockPos.ofFloored(x, y, z)).isAir();
+            double[] cur = project(x, y, z);
+            if (prev != null && cur != null) {
+                line(ctx, clamp(prev[0]), clamp(prev[1]), clamp(cur[0]), clamp(cur[1]), 0xFF34D399);
+            }
+            prev = cur;
+            if (hit) {
+                if (cur != null) {
+                    int cx2 = clamp(cur[0]);
+                    int cy2 = clamp(cur[1]);
+                    ctx.fill(cx2 - 4, cy2 - 4, cx2 + 4, cy2 + 4, 0xFFEF4444);
+                }
+                break;
+            }
+            vx *= 0.99;
+            vy *= 0.99;
+            vz *= 0.99;
+            vy -= g;
         }
     }
 
