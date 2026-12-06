@@ -22,6 +22,7 @@ import net.minecraft.util.math.MathHelper;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -189,6 +190,35 @@ public final class ZyonHud {
                 ctx.fill(tx + 4, ty + 16, tx + 4 + (int) (104 * frac), ty + 23, col);
                 String hs = String.format(Locale.ROOT, "%.1f", hp);
                 ctx.drawText(tr, hs, tx + 108 - tr.getWidth(hs), ty + 4, TEXT, false);
+            }
+        }
+
+        // ---- freecam: faixa + radar de inimigos perto do corpo ----
+        if (ZyonModules.freecamActive()) {
+            String head = String.format(Locale.ROOT, "FREECAM  |  a %.0f m do corpo  |  corpo parado", ZyonModules.freecamDistance(p));
+            int hy = 4;
+            ctx.fill(sw / 2 - tr.getWidth(head) / 2 - 5, hy - 2, sw / 2 + tr.getWidth(head) / 2 + 5, hy + 11, 0xB0000000);
+            ctx.drawText(tr, head, sw / 2 - tr.getWidth(head) / 2, hy, 0xFF22D3EE, false);
+            if (s.freecamRadar) {
+                List<PlayerEntity> near = new ArrayList<>();
+                for (PlayerEntity e : w.getPlayers()) {
+                    if (e == p || ZyonData.isFriend(e) || e.isSpectator()) continue;
+                    if (p.distanceTo(e) <= s.freecamRadarRange) near.add(e);
+                }
+                near.sort(Comparator.comparingDouble(e -> p.distanceTo(e)));
+                int ry2 = hy + 16;
+                if (near.isEmpty()) {
+                    String none = "Nenhum inimigo perto do corpo";
+                    ctx.drawText(tr, none, sw / 2 - tr.getWidth(none) / 2, ry2, 0xFF34D399, true);
+                }
+                for (int i = 0; i < Math.min(5, near.size()); i++) {
+                    PlayerEntity e = near.get(i);
+                    int dist = (int) p.distanceTo(e);
+                    String line = e.getName().getString() + "  " + dist + "m";
+                    int col = dist <= 15 ? 0xFFEF4444 : (dist <= 30 ? 0xFFFBBF24 : 0xFFE6E9F2);
+                    ctx.drawText(tr, line, sw / 2 - tr.getWidth(line) / 2, ry2, col, true);
+                    ry2 += 10;
+                }
             }
         }
 

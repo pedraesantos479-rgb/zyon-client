@@ -72,6 +72,7 @@ public final class ZyonModules {
     private static ClientWorld fcWorld;
     private static double fcX, fcY, fcZ;
     private static final int FC_ID = -8421;
+    private static float fcYaw, fcPitch, fcBodyYaw, fcBodyPitch;
     private static int clickTimer;
     private static int refillTimer;
     private static final Item[] lastHotbar = new Item[9];
@@ -99,6 +100,7 @@ public final class ZyonModules {
     private ZyonModules() {}
 
     public static void renderHud(DrawContext ctx, float delta) {
+        freecamFrame(MinecraftClient.getInstance());
         ZyonEsp.render(ctx, delta);
         ZyonHud.render(ctx);
     }
@@ -1094,6 +1096,10 @@ public final class ZyonModules {
                 st.setPosition(fcX, fcY - st.getEyeHeight(EntityPose.STANDING), fcZ);
                 st.setYaw(p.getYaw());
                 st.setPitch(p.getPitch());
+                fcYaw = p.getYaw();
+                fcPitch = p.getPitch();
+                fcBodyYaw = p.getYaw();
+                fcBodyPitch = p.getPitch();
                 w.addEntity(st);
                 mc.setCameraEntity(st);
                 fcStand = st;
@@ -1107,7 +1113,7 @@ public final class ZyonModules {
             double fwd = (ZyonClient.fcForward.isPressed() ? 1 : 0) - (ZyonClient.fcBack.isPressed() ? 1 : 0);
             double str = (ZyonClient.fcRight.isPressed() ? 1 : 0) - (ZyonClient.fcLeft.isPressed() ? 1 : 0);
             double vert = (ZyonClient.fcUp.isPressed() ? 1 : 0) - (ZyonClient.fcDown.isPressed() ? 1 : 0);
-            double yaw = Math.toRadians(p.getYaw());
+            double yaw = Math.toRadians(s.freecamFreezeBody ? fcYaw : p.getYaw());
             double mx = -Math.sin(yaw) * fwd - Math.cos(yaw) * str;
             double mz = Math.cos(yaw) * fwd - Math.sin(yaw) * str;
             double len = Math.sqrt(mx * mx + mz * mz);
@@ -1121,9 +1127,43 @@ public final class ZyonModules {
             fcY += vert * spd;
         }
         fcStand.setPosition(fcX, fcY - fcStand.getEyeHeight(EntityPose.STANDING), fcZ);
-        fcStand.setYaw(p.getYaw());
-        fcStand.setPitch(p.getPitch());
+        fcStand.setYaw(s.freecamFreezeBody ? fcYaw : p.getYaw());
+        fcStand.setPitch(s.freecamFreezeBody ? fcPitch : p.getPitch());
         if (mc.getCameraEntity() != fcStand) mc.setCameraEntity(fcStand);
+    }
+
+    /**
+     * Roda a cada quadro: passa o movimento do mouse para a camera e devolve o corpo
+     * para o angulo em que ele estava, entao o personagem fisico nao gira.
+     */
+    public static void freecamFrame(MinecraftClient mc) {
+        DiscoverySettings s = ZyonClient.SETTINGS;
+        ClientPlayerEntity p = mc.player;
+        if (!s.freecam || fcStand == null || p == null) return;
+        if (s.freecamFreezeBody) {
+            float dy = p.getYaw() - fcBodyYaw;
+            float dp = p.getPitch() - fcBodyPitch;
+            if (dy != 0.0f || dp != 0.0f) {
+                fcYaw += dy;
+                fcPitch = MathHelper.clamp(fcPitch + dp, -90.0f, 90.0f);
+                p.setYaw(fcBodyYaw);
+                p.setPitch(fcBodyPitch);
+            }
+            fcStand.setYaw(fcYaw);
+            fcStand.setPitch(fcPitch);
+        } else {
+            fcStand.setYaw(p.getYaw());
+            fcStand.setPitch(p.getPitch());
+        }
+    }
+
+    public static boolean freecamActive() {
+        return fcStand != null && ZyonClient.SETTINGS.freecam;
+    }
+
+    /** Distancia da camera livre ate o corpo. */
+    public static double freecamDistance(ClientPlayerEntity p) {
+        return Math.sqrt(sq(fcX - p.getX()) + sq(fcY - p.getEyeY()) + sq(fcZ - p.getZ()));
     }
 
     // ---------- Auto Bridge ----------

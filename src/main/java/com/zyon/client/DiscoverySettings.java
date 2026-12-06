@@ -105,6 +105,9 @@ public final class DiscoverySettings {
     public boolean zoom = false;
     public boolean freecam = false;
     public int freecamSpeed = 4;
+    public boolean freecamFreezeBody = true;   // corpo nao gira com o mouse
+    public boolean freecamRadar = true;        // ESP + lista de inimigos perto do corpo
+    public int freecamRadarRange = 48;
     public boolean xray = false;
     public boolean xrayRare = true;
     public int xrayRange = 16;

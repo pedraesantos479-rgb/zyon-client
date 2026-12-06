@@ -164,7 +164,8 @@ public final class ZyonEsp {
         ClientWorld w = mc.world;
         if (p == null || w == null) return;
         DiscoverySettings s = ZyonClient.SETTINGS;
-        if (!(s.playerEsp || s.entityEsp || s.itemEsp || s.chestEsp || s.storageEsp
+        boolean fcRadar = ZyonModules.freecamActive() && s.freecamRadar;
+        if (!(fcRadar || s.playerEsp || s.entityEsp || s.itemEsp || s.chestEsp || s.storageEsp
                 || s.nameTags || s.hitboxViz || s.xray || s.waypointMarkers || s.deathMarker
                 || s.trajectories || s.breadcrumbs)) return;
         if (!mc.options.getPerspective().isFirstPerson()) return;
@@ -195,14 +196,14 @@ public final class ZyonEsp {
         double range = s.espRange;
 
         // jogadores
-        if (s.playerEsp || s.nameTags) {
+        if (s.playerEsp || s.nameTags || fcRadar) {
             for (PlayerEntity e : w.getPlayers()) {
                 if (e == p || !e.isAlive() || e.isSpectator()) continue;
                 double d = p.distanceTo(e);
                 if (d > range) continue;
                 Box b = lerpBox(e, delta);
-                if (s.playerEsp) drawTarget(ctx, b, ZyonData.isFriend(e) ? 0xFF34D399 : PLAYER, true, s);
-                if (s.nameTags) nameTag(ctx, tr, e, b, d);
+                if (s.playerEsp || fcRadar) drawTarget(ctx, b, ZyonData.isFriend(e) ? 0xFF34D399 : PLAYER, true, s);
+                if (s.nameTags || fcRadar) nameTag(ctx, tr, e, b, d);
             }
         }
 

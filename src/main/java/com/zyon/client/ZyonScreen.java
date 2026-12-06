@@ -144,6 +144,11 @@ public final class ZyonScreen extends Screen {
                 r.add(slider("Blocos por tick", 1, 300, 1, () -> s.nukerPerTick, v -> s.nukerPerTick = v, v -> v + "/tick"));
                 r.add(toggle("Freecam", "Camera livre", () -> s.freecam, () -> s.freecam = !s.freecam));
                 r.add(slider("Velocidade freecam", 1, 10, 1, () -> s.freecamSpeed, v -> s.freecamSpeed = v, v -> v + "/10"));
+                r.add(toggle("Corpo parado", "Corpo nao gira com o mouse", () -> s.freecamFreezeBody,
+                        () -> s.freecamFreezeBody = !s.freecamFreezeBody));
+                r.add(toggle("Radar inimigos", "ESP e lista no freecam", () -> s.freecamRadar,
+                        () -> s.freecamRadar = !s.freecamRadar));
+                r.add(slider("Alcance radar", 16, 96, 16, () -> s.freecamRadarRange, v -> s.freecamRadarRange = v, v -> v + " bl"));
                 r.add(toggle("X-Ray", "Marca minerios na parede", () -> s.xray, () -> s.xray = !s.xray));
                 r.add(toggle("X-Ray so raros", "Diamante, debris, ouro", () -> s.xrayRare, () -> s.xrayRare = !s.xrayRare));
                 r.add(slider("Alcance X-Ray", 8, 24, 4, () -> s.xrayRange, v -> s.xrayRange = v, v -> v + " bl"));
