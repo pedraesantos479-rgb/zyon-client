@@ -136,6 +136,72 @@ public final class ZyonCommands {
                 }
                 ZyonData.saveLists();
             }
+            case "schem", "litematica" -> {
+                String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "status";
+                switch (sub) {
+                    case "list" -> {
+                        List<String> files = ZyonSchem.listFiles();
+                        ZyonData.say("Pasta: " + ZyonSchem.schemDir());
+                        if (files.isEmpty()) ZyonData.say("Nenhum arquivo (.litematic, .schem ou .nbt).");
+                        for (int i = 0; i < files.size(); i++) ZyonData.say((i + 1) + ") " + files.get(i));
+                    }
+                    case "load" -> {
+                        if (a.length < 3) ZyonData.say("Use: .schem load <numero ou nome>");
+                        else ZyonData.say(ZyonSchem.load(String.join(" ", java.util.Arrays.copyOfRange(a, 2, a.length))));
+                    }
+                    case "pos" -> {
+                        if (mc.player == null) return;
+                        ZyonSchem.setOrigin(mc.player.getBlockPos());
+                        ZyonData.say("Origem definida em " + ZyonSchem.originText());
+                    }
+                    case "clear" -> {
+                        ZyonSchem.clear();
+                        ZyonData.say("Schematic descarregado.");
+                    }
+                    default -> ZyonData.say("Build: " + ZyonSchem.statusLine());
+                }
+            }
+            case "amethyst", "ametista" -> {
+                if (ZyonAmethyst.findings.isEmpty()) {
+                    ZyonData.say("Nada encontrado (ligue o Detector de Ametista e ande pelo mapa).");
+                }
+                int k = 0;
+                for (ZyonAmethyst.Finding f : ZyonAmethyst.findings) {
+                    if (f.geode() && s.ameSkipGeode) continue;
+                    if (k++ >= 8) break;
+                    ZyonData.say((f.geode() ? "Geode " : (f.budding() ? "BASE! " : "Base? ")) + f.x() + " " + f.z()
+                            + " (" + f.count() + " blocos)");
+                }
+            }
+            case "bind" -> {
+                if (a.length < 3) {
+                    ZyonData.say("Use: .bind <1-8> <modulo>  (depois defina a tecla em Controles > Zyon-Atalho-extra-N)");
+                    return;
+                }
+                Field f = find(a[2]);
+                int slot = Integer.parseInt(a[1]) - 1;
+                if (f == null || f.getType() != boolean.class || slot < 0 || slot > 7) {
+                    ZyonData.say("Slot 1-8 e modulo valido (veja .list)");
+                    return;
+                }
+                ZyonBinds.setExtra(slot, f.getName());
+                ZyonData.say("Atalho extra " + (slot + 1) + " = " + f.getName());
+            }
+            case "unbind" -> {
+                int slot = a.length > 1 ? Integer.parseInt(a[1]) - 1 : -1;
+                if (slot < 0 || slot > 7) {
+                    ZyonData.say("Use: .unbind <1-8>");
+                    return;
+                }
+                ZyonBinds.setExtra(slot, null);
+                ZyonData.say("Atalho extra " + (slot + 1) + " limpo.");
+            }
+            case "binds" -> {
+                for (int i = 0; i < 8; i++) {
+                    ZyonData.say("Extra " + (i + 1) + ": " + (ZyonBinds.EXTRA_FIELD[i] == null ? "(vazio)" : ZyonBinds.EXTRA_FIELD[i]));
+                }
+                ZyonData.say("As teclas ficam em Opcoes > Controles > Zyon-...");
+            }
             default -> ZyonData.say("Comando desconhecido. Use .help");
         }
     }
@@ -144,5 +210,7 @@ public final class ZyonCommands {
         ZyonData.say(".list  .toggle <modulo>  .set <campo> <n>  .save");
         ZyonData.say(".profile save|load <1-3>  .friend add|del|list <nome>");
         ZyonData.say(".wp add|del|list <nome>");
+        ZyonData.say(".schem list|load <n>|pos|clear|status  (auto litematica)");
+        ZyonData.say(".amethyst  .bind <1-8> <modulo>  .unbind <n>  .binds");
     }
 }

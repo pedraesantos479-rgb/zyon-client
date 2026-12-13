@@ -72,6 +72,7 @@ public final class ZyonHud {
         if (s.critHud) info.add(ZyonModules.critReady ? "CRIT: pronto" : "CRIT: --");
         if (s.autoCrystal || s.cpvpAll) info.add("Crystal: " + ZyonModules.crystalStatus);
         if (s.autoBridge) info.add("Ponte: " + ZyonModules.bridgeStatus);
+        if (s.schemBuild || ZyonSchem.total > 0) info.add("Build: " + ZyonSchem.statusLine());
         if (s.deathMarker && ZyonData.death != null
                 && ZyonData.death.dim().equals(w.getRegistryKey().getValue().toString())) {
             ZyonData.Waypoint d = ZyonData.death;
@@ -110,6 +111,15 @@ public final class ZyonHud {
         if (s.cntAnchors) cnt.add("Anchors: " + ZyonModules.count(p, Items.RESPAWN_ANCHOR));
         if (s.holeHud) cnt.add("Hole: " + hole(w, p));
         if (s.explosionDmg) cnt.add(explosion(w, p));
+        if (s.ameDetect && s.ameHud) {
+            int shown = 0;
+            for (ZyonAmethyst.Finding f : ZyonAmethyst.findings) {
+                if (f.geode() && s.ameSkipGeode) continue;
+                if (shown == 0) cnt.add("Ametista:");
+                if (shown++ >= 5) break;
+                cnt.add((f.geode() ? "Geode " : (f.budding() ? "BASE! " : "Base? ")) + f.x() + "," + f.z() + " (" + f.count() + ")");
+            }
+        }
         for (String l : cnt) {
             ctx.drawText(tr, l, rx - tr.getWidth(l), ry, TEXT, true);
             ry += 10;
@@ -272,6 +282,8 @@ public final class ZyonHud {
         if (s.chestStealer) l.add("ChestStealer");
         if (s.autoWalk) l.add("AutoWalk");
         if (s.autoGapple) l.add("AutoGapple");
+        if (s.schemBuild) l.add("AutoBuild");
+        if (s.ameDetect) l.add("Ametista");
         if (s.xray) l.add("X-Ray");
         if (s.nuker) l.add("Nuker");
         if (s.freecam) l.add("Freecam");

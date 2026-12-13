@@ -29,10 +29,10 @@ public final class ZyonScreen extends Screen {
     private static final int[] THEMES = {0xFF7C5CFF, 0xFF3B82F6, 0xFF10B981, 0xFFEF4444, 0xFFF59E0B, 0xFFEC4899};
     private static final String[] THEME_NAMES = {"Roxo", "Azul", "Verde", "Vermelho", "Laranja", "Rosa"};
     private static final String[] TABS = {"Combate", "Crystal", "Jogador", "Mundo", "Visual", "HUD",
-            "CPvP HUD", "Scanner", "Extras", "Config"};
-    private static final String[] ICONS = {"C", "X", "J", "M", "V", "H", "P", "S", "E", "K"};
+            "CPvP HUD", "Scanner", "Extras", "Build", "Config"};
+    private static final String[] ICONS = {"C", "X", "J", "M", "V", "H", "P", "S", "E", "B", "K"};
     private static final int[] ICON_COLORS = {0xFFEF4444, 0xFFF97316, 0xFF34D399, 0xFF22D3EE, 0xFF60A5FA,
-            0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFFFB7185, 0xFF94A3B8};
+            0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFFFB7185, 0xFF38BDF8, 0xFF94A3B8};
 
     private static int tab = 0;
     private static int page = 0;
@@ -144,6 +144,8 @@ public final class ZyonScreen extends Screen {
                 r.add(slider("Blocos por tick", 1, 300, 1, () -> s.nukerPerTick, v -> s.nukerPerTick = v, v -> v + "/tick"));
                 r.add(toggle("Freecam", "Camera livre", () -> s.freecam, () -> s.freecam = !s.freecam));
                 r.add(slider("Velocidade freecam", 1, 10, 1, () -> s.freecamSpeed, v -> s.freecamSpeed = v, v -> v + "/10"));
+                r.add(toggle("Freecam sai no dano", "Volta se o corpo apanhar", () -> s.freecamAutoExit,
+                        () -> s.freecamAutoExit = !s.freecamAutoExit));
                 r.add(toggle("Corpo parado", "Corpo nao gira com o mouse", () -> s.freecamFreezeBody,
                         () -> s.freecamFreezeBody = !s.freecamFreezeBody));
                 r.add(toggle("Radar inimigos", "ESP e lista no freecam", () -> s.freecamRadar,
@@ -211,6 +213,11 @@ public final class ZyonScreen extends Screen {
                 r.add(cycle("Modo Amethyst", "Tipo de busca", () -> s.amethystMode.name(), s::cycleAmethystMode));
                 r.add(toggle("HUD achados", "Resultados na tela", () -> s.hudFindings, () -> s.hudFindings = !s.hudFindings));
                 r.add(slider("Alcance scanner", 2, 8, 1, () -> s.rangeChunks, v -> s.rangeChunks = v, v -> v + " ch"));
+                r.add(toggle("Detector ametista", "Acha bases por ametista", () -> s.ameDetect, () -> s.ameDetect = !s.ameDetect));
+                r.add(toggle("Ametista ESP", "Marca na tela (paredes)", () -> s.ameEsp, () -> s.ameEsp = !s.ameEsp));
+                r.add(toggle("Ignorar geodes", "So mostra o que nao e natural", () -> s.ameSkipGeode, () -> s.ameSkipGeode = !s.ameSkipGeode));
+                r.add(toggle("HUD ametista", "Lista bases na tela", () -> s.ameHud, () -> s.ameHud = !s.ameHud));
+                r.add(slider("Alcance ametista", 2, 8, 1, () -> s.ameRange, v -> s.ameRange = v, v -> v + " ch"));
             }
             case 8 -> {
                 r.add(toggle("Auto Tool", "Melhor ferramenta ao minerar", () -> s.autoTool, () -> s.autoTool = !s.autoTool));
@@ -223,6 +230,28 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Auto Walk", "Anda sozinho pra frente", () -> s.autoWalk, () -> s.autoWalk = !s.autoWalk));
                 r.add(toggle("Auto Gapple", "Come maca com vida baixa", () -> s.autoGapple, () -> s.autoGapple = !s.autoGapple));
                 r.add(slider("Vida do gapple", 4, 16, 2, () -> s.gappleHealth, v -> s.gappleHealth = v, v -> v + " hp"));
+            }
+            case 9 -> {
+                r.add(toggle("Auto Build", "Constroi o schematic", () -> s.schemBuild, () -> s.schemBuild = !s.schemBuild));
+                r.add(cycle("Arquivo", "Toque p/ proximo arquivo", () -> ZyonSchem.name == null ? "nenhum" : ZyonSchem.name,
+                        () -> ZyonData.say(ZyonSchem.loadNext())));
+                r.add(cycle("Origem", "Toque p/ definir aqui", () -> ZyonSchem.originText(), () -> {
+                    MinecraftClient m = MinecraftClient.getInstance();
+                    if (m.player != null) {
+                        ZyonSchem.setOrigin(m.player.getBlockPos());
+                        ZyonData.say("Origem definida em " + ZyonSchem.originText());
+                    }
+                }));
+                r.add(cycle("Progresso", "Toque p/ ver no chat", () -> ZyonSchem.statusLine(),
+                        () -> ZyonData.say("Build: " + ZyonSchem.statusLine())));
+                r.add(slider("Velocidade", 1, 10, 1, () -> s.schemSpeed, v -> s.schemSpeed = v, v -> v + "/10"));
+                r.add(slider("Alcance", 3, 5, 1, () -> s.schemRange, v -> s.schemRange = v, v -> v + " bl"));
+                r.add(toggle("Fantasma", "Mostra o que falta", () -> s.schemGhost, () -> s.schemGhost = !s.schemGhost));
+                r.add(toggle("Criativo pega itens", "Pega sozinho no criativo", () -> s.schemCreativeGive,
+                        () -> s.schemCreativeGive = !s.schemCreativeGive));
+                r.add(cycle("Pasta", "Toque p/ ver o caminho", () -> "schematics",
+                        () -> ZyonData.say("Coloque .litematic/.schem/.nbt em: " + ZyonSchem.schemDir())));
+                r.add(cycle("Descarregar", "Limpa o schematic", () -> "limpar", () -> ZyonSchem.clear()));
             }
             default -> {
                 r.add(cycle("Salvar agora", "Grava as configuracoes", () -> "salvar", () -> {
@@ -245,6 +274,19 @@ public final class ZyonScreen extends Screen {
                 r.add(slider("Opacidade", 40, 100, 10, () -> s.guiOpacity, v -> s.guiOpacity = v, v -> v + "%"));
                 r.add(cycle("Editar HUD", "Arraste os blocos", () -> "abrir",
                         () -> MinecraftClient.getInstance().setScreen(new ZyonHudEditor())));
+                r.add(cycle("Atalhos de tecla", "Controles > Zyon-...", () -> "ver",
+                        () -> ZyonData.say("Defina as teclas em Opcoes > Controles (procure Zyon-)")));
+                for (int k = 0; k < 8; k++) {
+                    final int slot = k;
+                    r.add(cycle("Atalho extra " + (k + 1), "Toque p/ trocar o modulo",
+                            () -> ZyonBinds.EXTRA_FIELD[slot] == null ? "(vazio)" : ZyonBinds.EXTRA_FIELD[slot],
+                            () -> {
+                                java.util.List<String> names = ZyonBinds.moduleNames();
+                                String cur = ZyonBinds.EXTRA_FIELD[slot];
+                                int idx = cur == null ? -1 : names.indexOf(cur);
+                                ZyonBinds.setExtra(slot, idx + 1 >= names.size() ? null : names.get(idx + 1));
+                            }));
+                }
                 r.add(cycle("Resetar tudo", "Volta ao padrao", () -> "resetar", () -> {
                     ZyonData.resetSettings();
                     ZyonData.say("Configuracoes resetadas.");
@@ -315,7 +357,7 @@ public final class ZyonScreen extends Screen {
         top = (height - H) / 2;
         perCol = Math.max(3, (H - HEADER - 8 - TITLE_H - FOOT) / ROW_H);
         perPage = perCol * 2;
-        tabStep = Math.max(18, Math.min(26, (H - HEADER - 14) / TABS.length));
+        tabStep = Math.max(16, Math.min(26, (H - HEADER - 14) / TABS.length));
         tabH = tabStep - 3;
 
         // botoes invisiveis (so recebem o toque); o visual e desenhado em render()

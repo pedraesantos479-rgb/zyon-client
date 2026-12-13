@@ -31,7 +31,7 @@ public final class ZyonData {
 
     private ZyonData() {}
 
-    private static Path dir() {
+    static Path dir() {
         Path d = FabricLoader.getInstance().getConfigDir().resolve("zyon");
         try {
             Files.createDirectories(d);
@@ -155,10 +155,12 @@ public final class ZyonData {
     public static void loadAll() {
         loadSettings("current");
         loadLists();
+        ZyonBinds.load();
     }
 
     public static void saveAll() {
         saveSettings("current");
         saveLists();
+        ZyonBinds.save();
     }
 }

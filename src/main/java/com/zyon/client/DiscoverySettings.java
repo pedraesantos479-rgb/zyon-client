@@ -142,6 +142,19 @@ public final class DiscoverySettings {
     public int guiTheme = 0;
     public int guiOpacity = 92;
 
+    // ---- atualizacao 16 ----
+    public boolean freecamAutoExit = true;
+    public boolean schemBuild = false;
+    public int schemSpeed = 6;
+    public int schemRange = 4;
+    public boolean schemGhost = true;
+    public boolean schemCreativeGive = true;
+    public boolean ameDetect = false;
+    public boolean ameEsp = true;
+    public int ameRange = 4;
+    public boolean ameSkipGeode = true;
+    public boolean ameHud = true;
+
     public boolean anyScannerEnabled() {
         return baseFinder || chunkFinder || amethystScanner;
     }

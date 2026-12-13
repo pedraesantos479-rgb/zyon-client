@@ -21,6 +21,7 @@ public final class ZyonClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ZyonData.loadAll();
+        ZyonBinds.register();
         ZyonCommands.register();
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> ZyonData.saveAll());
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -50,6 +51,7 @@ public final class ZyonClient implements ClientModInitializer {
                 else if (client.currentScreen instanceof ZyonScreen) client.setScreen(null);
             }
             if (client.world == null || client.player == null) return;
+            ZyonBinds.tick(client);
             if (SETTINGS.anyScannerEnabled()) SCANNER.tick(client);
             ZyonModules.tick(client);
         });

@@ -167,7 +167,7 @@ public final class ZyonEsp {
         boolean fcRadar = ZyonModules.freecamActive() && s.freecamRadar;
         if (!(fcRadar || s.playerEsp || s.entityEsp || s.itemEsp || s.chestEsp || s.storageEsp
                 || s.nameTags || s.hitboxViz || s.xray || s.waypointMarkers || s.deathMarker
-                || s.trajectories || s.breadcrumbs)) return;
+                || s.trajectories || s.breadcrumbs || s.ameDetect || s.schemGhost)) return;
         if (!mc.options.getPerspective().isFirstPerson()) return;
 
         TextRenderer tr = mc.textRenderer;
@@ -243,6 +243,16 @@ public final class ZyonEsp {
                 if (dx * dx + dy * dy + dz * dz > range * range) continue;
                 drawTarget(ctx, new Box(bp), sp.kind() <= 1 ? CHEST : STORAGE, false, s);
             }
+        }
+
+        // detector de ametista (bases)
+        if (s.ameDetect && s.ameEsp) {
+            for (ZyonAmethyst.Mark m : ZyonAmethyst.marks) drawTarget(ctx, new Box(m.pos()), m.color(), true, s);
+        }
+
+        // fantasma da construcao (Auto Litematica)
+        if (s.schemGhost && ZyonSchem.total > 0) {
+            for (BlockPos gp : ZyonSchem.ghost) drawTarget(ctx, new Box(gp), 0xFF38BDF8, false, s);
         }
 
         // x-ray (minerios)

@@ -125,6 +125,7 @@ public final class ZyonModules {
         fullbright(p, s);
         ZyonEsp.tickScan(mc, p, w, s);
         ZyonEsp.tickXray(p, w, s);
+        ZyonAmethyst.tick(p, w, s);
         zoom(mc, s);
         freecamTick(mc, p, w, s);
         ZyonEsp.recordTrail(p, s);
@@ -143,6 +144,7 @@ public final class ZyonModules {
         autoTotem(mc, p, s);
         autoBridge(mc, p, w, s);
         safeWalk(mc, p, w, s);
+        ZyonSchem.tick(mc, p, w, s);
         autoArmor(mc, p, s);
         autoTool(mc, p, w, s);
         fastPlace(mc, p, s);
@@ -780,7 +782,7 @@ public final class ZyonModules {
     }
 
     /** Gira para o ponto: silencioso (so pacote) ou mexendo a camera, conforme a opcao. */
-    private static void rotateTo(ClientPlayerEntity p, DiscoverySettings s, Vec3d c) {
+    static void rotateTo(ClientPlayerEntity p, DiscoverySettings s, Vec3d c) {
         double dx = c.x - p.getX();
         double dy = c.y - p.getEyeY();
         double dz = c.z - p.getZ();
@@ -796,7 +798,7 @@ public final class ZyonModules {
     }
 
     /** Depois da acao, manda de volta a rotacao real da camera. */
-    private static void rotateBack(ClientPlayerEntity p, DiscoverySettings s) {
+    static void rotateBack(ClientPlayerEntity p, DiscoverySettings s) {
         if (s.silentRotation) sendLook(p, p.getYaw(), p.getPitch());
     }
 
@@ -1080,6 +1082,12 @@ public final class ZyonModules {
             if (fcStand != null) freecamStop(mc, p);
             return;
         }
+        if (fcStand != null && s.freecamAutoExit && p.hurtTime > 0) {
+            s.freecam = false;
+            freecamStop(mc, p);
+            ZyonData.say("Freecam fechada: seu corpo levou dano.");
+            return;
+        }
         if (fcStand != null && fcWorld != w) {
             fcStand = null;
             fcWorld = null;
@@ -1169,7 +1177,7 @@ public final class ZyonModules {
     // ---------- Auto Bridge ----------
 
     /** Velocidade 1..10 vira espera em ticks (10 = mais rapido). */
-    private static int delayTicks(int speed) {
+    static int delayTicks(int speed) {
         return Math.max(0, (10 - Math.max(1, Math.min(10, speed))) / 2);
     }
 
@@ -1289,14 +1297,14 @@ public final class ZyonModules {
         return w.getOtherEntities((Entity) null, box).isEmpty();
     }
 
-    private static int findHotbar(ClientPlayerEntity p, Item item) {
+    static int findHotbar(ClientPlayerEntity p, Item item) {
         for (int i = 0; i < 9; i++) {
             if (p.getInventory().getStack(i).isOf(item)) return i;
         }
         return -1;
     }
 
-    private static void selectSlot(ClientPlayerEntity p, int slot) {
+    static void selectSlot(ClientPlayerEntity p, int slot) {
         if (p.getInventory().getSelectedSlot() != slot) p.getInventory().setSelectedSlot(slot);
     }
 
