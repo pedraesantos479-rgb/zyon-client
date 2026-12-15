@@ -173,6 +173,14 @@ public final class ZyonCommands {
                             + " (" + f.count() + " blocos)");
                 }
             }
+            case "stash" -> {
+                if (ZyonExtra.stashes.isEmpty()) ZyonData.say("Nenhum stash (ligue o Stash Finder e ande pelo mapa).");
+                int k = 0;
+                for (ZyonExtra.Stash st : ZyonExtra.stashes) {
+                    if (k++ >= 8) break;
+                    ZyonData.say("Stash " + st.x() + " " + st.z() + " (" + st.count() + " baus)");
+                }
+            }
             case "bind" -> {
                 if (a.length < 3) {
                     ZyonData.say("Use: .bind <1-8> <modulo>  (depois defina a tecla em Controles > Zyon-Atalho-extra-N)");

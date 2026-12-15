@@ -35,8 +35,30 @@ public final class ZyonBinds {
             {"Auto Sprint", "autoSprint"}, {"Safe Walk", "safeWalk"}, {"NoFall", "noFall"},
             {"Auto Walk", "autoWalk"}, {"Auto Build", "schemBuild"}, {"Detector Ametista", "ameDetect"},
             {"TriggerBot", "triggerBot"}, {"Aim Assist", "aimAssist"}, {"Auto Armor", "autoArmor"},
-            {"Chest Stealer", "chestStealer"}, {"Zoom", "zoom"}
+            {"Chest Stealer", "chestStealer"}, {"Zoom", "zoom"},
+            {"Surround", "surround"}, {"Auto Trap", "autoTrap"}, {"Auto Web", "autoWeb"},
+            {"Auto Weapon", "autoWeapon"}, {"Spider", "spider"}, {"Parkour", "parkour"}, {"Jesus", "jesus"},
+            {"Hole ESP", "holeEsp"}, {"Stash Finder", "stashFinder"}, {"Notifier", "notifier"},
+            {"Auto Eat", "autoEat"}, {"Auto Gapple", "autoGapple"}, {"Auto Tool", "autoTool"},
+            {"Fast Place", "fastPlace"}, {"Anti AFK", "antiAfk"}, {"Mace helper", "maceHelper"},
+            {"Trajetoria", "trajectories"}, {"Rastro", "breadcrumbs"}, {"ESP Entidades", "entityEsp"},
+            {"ESP Itens", "itemEsp"}, {"ESP Baus", "chestEsp"}, {"Hitbox", "hitboxViz"}, {"Name Tags", "nameTags"}
     };
+
+    public static List<String[]> modules() {
+        List<String[]> l = new ArrayList<>();
+        for (String[] d : DEFAULTS) l.add(d);
+        return l;
+    }
+
+    /** Liga/desliga um modulo pelo nome do campo (sem mensagem). */
+    public static void flip(String field) {
+        try {
+            Field f = DiscoverySettings.class.getField(field);
+            f.setBoolean(ZyonClient.SETTINGS, !f.getBoolean(ZyonClient.SETTINGS));
+        } catch (Exception ignored) {
+        }
+    }
 
     private ZyonBinds() {}
 

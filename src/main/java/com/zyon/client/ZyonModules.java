@@ -126,6 +126,7 @@ public final class ZyonModules {
         ZyonEsp.tickScan(mc, p, w, s);
         ZyonEsp.tickXray(p, w, s);
         ZyonAmethyst.tick(p, w, s);
+        ZyonExtra.tickAlways(mc, p, w, s);
         zoom(mc, s);
         freecamTick(mc, p, w, s);
         ZyonEsp.recordTrail(p, s);
@@ -145,6 +146,7 @@ public final class ZyonModules {
         autoBridge(mc, p, w, s);
         safeWalk(mc, p, w, s);
         ZyonSchem.tick(mc, p, w, s);
+        ZyonExtra.tickActive(mc, p, w, s);
         autoArmor(mc, p, s);
         autoTool(mc, p, w, s);
         fastPlace(mc, p, s);
@@ -1224,7 +1226,7 @@ public final class ZyonModules {
         bridgeStatus = anyAir ? "sem bloco de apoio ao lado" : "chao ok";
     }
 
-    private static boolean placeBlock(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, BlockPos pos, int slot, boolean rotate) {
+    static boolean placeBlock(MinecraftClient mc, ClientPlayerEntity p, ClientWorld w, BlockPos pos, int slot, boolean rotate) {
         Direction[] dirs = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
         for (Direction dir : dirs) {
             BlockPos n = pos.offset(dir);

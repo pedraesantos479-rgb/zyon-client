@@ -28,11 +28,11 @@ public final class ZyonScreen extends Screen {
     private static final int DIM = 0xFF8089A6;
     private static final int[] THEMES = {0xFF7C5CFF, 0xFF3B82F6, 0xFF10B981, 0xFFEF4444, 0xFFF59E0B, 0xFFEC4899};
     private static final String[] THEME_NAMES = {"Roxo", "Azul", "Verde", "Vermelho", "Laranja", "Rosa"};
-    private static final String[] TABS = {"Combate", "Crystal", "Jogador", "Mundo", "Visual", "HUD",
-            "CPvP HUD", "Scanner", "Extras", "Build", "Config"};
-    private static final String[] ICONS = {"C", "X", "J", "M", "V", "H", "P", "S", "E", "B", "K"};
-    private static final int[] ICON_COLORS = {0xFFEF4444, 0xFFF97316, 0xFF34D399, 0xFF22D3EE, 0xFF60A5FA,
-            0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFFFB7185, 0xFF38BDF8, 0xFF94A3B8};
+    private static final String[] TABS = {"Ativos", "Combate", "Crystal", "Jogador", "Mundo", "Visual", "HUD",
+            "Scanner", "Extras", "Build", "Config"};
+    private static final String[] ICONS = {"A", "C", "X", "J", "M", "V", "H", "S", "E", "B", "K"};
+    private static final int[] ICON_COLORS = {0xFF22C55E, 0xFFEF4444, 0xFFF97316, 0xFF34D399, 0xFF22D3EE,
+            0xFF60A5FA, 0xFFFBBF24, 0xFFA78BFA, 0xFFFB7185, 0xFF38BDF8, 0xFF94A3B8};
 
     private static int tab = 0;
     private static int page = 0;
@@ -92,8 +92,20 @@ public final class ZyonScreen extends Screen {
     private List<Row> rows() {
         DiscoverySettings s = ZyonClient.SETTINGS;
         List<Row> r = new ArrayList<>();
-        switch (tab) {
-            case 0 -> {
+        switch (TABS[tab]) {
+            case "Ativos" -> {
+                for (String[] m : ZyonBinds.modules()) {
+                    final String field = m[1];
+                    try {
+                        if (DiscoverySettings.class.getField(field).getBoolean(s)) {
+                            r.add(toggle(m[0], "Toque para desligar", () -> true, () -> ZyonBinds.flip(field)));
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+                if (r.isEmpty()) r.add(cycle("Nenhum ativo", "Ligue algo nas outras abas", () -> "-", () -> { }));
+            }
+            case "Combate" -> {
                 r.add(toggle("KillAura", "Ataca o alvo mais perto", () -> s.killAura, () -> s.killAura = !s.killAura));
                 r.add(slider("Alcance KillAura", 3, 6, 1, () -> s.killAuraRange, v -> s.killAuraRange = v, v -> v + " bl"));
                 r.add(toggle("So jogadores", "Ignora mobs", () -> s.killAuraPlayersOnly,
@@ -108,8 +120,14 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Wind Charge", "Impulso p/ cima perto", () -> s.windCharge, () -> s.windCharge = !s.windCharge));
                 r.add(toggle("Amigos protegidos", "Nao ataca (.friend add)", () -> s.friendsProtected,
                         () -> s.friendsProtected = !s.friendsProtected));
+                r.add(toggle("Surround", "Obsidian em volta de voce", () -> s.surround, () -> s.surround = !s.surround));
+                r.add(toggle("Auto Trap", "Prende o alvo", () -> s.autoTrap, () -> s.autoTrap = !s.autoTrap));
+                r.add(toggle("Auto Web", "Teia nos pes do alvo", () -> s.autoWeb, () -> s.autoWeb = !s.autoWeb));
+                r.add(toggle("Auto Weapon", "Espada/machado ao bater", () -> s.autoWeapon, () -> s.autoWeapon = !s.autoWeapon));
+                r.add(toggle("Auto Log", "Sai do servidor c/ vida baixa", () -> s.autoLog, () -> s.autoLog = !s.autoLog));
+                r.add(slider("Vida do AutoLog", 2, 10, 1, () -> s.autoLogHealth, v -> s.autoLogHealth = v, v -> v + " hp"));
             }
-            case 1 -> {
+            case "Crystal" -> {
                 r.add(toggle("CPvP Tudo-em-1", "Obsidian + Crystal", () -> s.cpvpAll, () -> s.cpvpAll = !s.cpvpAll));
                 r.add(toggle("Auto Crystal", "Poe e quebra crystals", () -> s.autoCrystal, () -> s.autoCrystal = !s.autoCrystal));
                 r.add(toggle("Auto Obsidian", "Poe a base do crystal", () -> s.autoObsidian, () -> s.autoObsidian = !s.autoObsidian));
@@ -122,7 +140,7 @@ public final class ZyonScreen extends Screen {
                 r.add(slider("Totem quando", 0, 20, 2, () -> s.totemHealth, v -> s.totemHealth = v,
                         v -> v == 0 ? "sempre" : "<= " + v));
             }
-            case 2 -> {
+            case "Jogador" -> {
                 r.add(toggle("Auto Sprint", "Corre sozinho", () -> s.autoSprint, () -> s.autoSprint = !s.autoSprint));
                 r.add(toggle("Toggle Sprint", "Sprint travado", () -> s.toggleSprint, () -> s.toggleSprint = !s.toggleSprint));
                 r.add(toggle("Toggle Sneak", "Agachar travado", () -> s.toggleSneak, () -> s.toggleSneak = !s.toggleSneak));
@@ -135,8 +153,12 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Safe Walk", "Agacha na borda", () -> s.safeWalk, () -> s.safeWalk = !s.safeWalk));
                 r.add(toggle("Anti AFK", "Pula sozinho", () -> s.antiAfk, () -> s.antiAfk = !s.antiAfk));
                 r.add(slider("Intervalo AFK", 10, 120, 10, () -> s.afkSeconds, v -> s.afkSeconds = v, v -> v + " s"));
+                r.add(toggle("Spider", "Sobe paredes", () -> s.spider, () -> s.spider = !s.spider));
+                r.add(toggle("Parkour", "Pula na borda sozinho", () -> s.parkour, () -> s.parkour = !s.parkour));
+                r.add(toggle("Jesus", "Boia na agua", () -> s.jesus, () -> s.jesus = !s.jesus));
+                r.add(toggle("Sem clima", "Sem chuva/trovao", () -> s.noWeather, () -> s.noWeather = !s.noWeather));
             }
-            case 3 -> {
+            case "Mundo" -> {
                 r.add(toggle("Nuker", "Quebra blocos perto", () -> s.nuker, () -> s.nuker = !s.nuker));
                 r.add(slider("Alcance Nuker", 1, 16, 1, () -> s.nukerRange, v -> s.nukerRange = v, v -> v + " bl"));
                 r.add(toggle("Nuker so minerios", "Ignora pedra e terra", () -> s.nukerOres, () -> s.nukerOres = !s.nukerOres));
@@ -157,7 +179,7 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Auto Bridge", "Bloco embaixo na ponte", () -> s.autoBridge, () -> s.autoBridge = !s.autoBridge));
                 r.add(slider("Velocidade ponte", 1, 10, 1, () -> s.bridgeSpeed, v -> s.bridgeSpeed = v, v -> v + "/10"));
             }
-            case 4 -> {
+            case "Visual" -> {
                 r.add(toggle("ESP Jogadores", "Caixa nos jogadores", () -> s.playerEsp, () -> s.playerEsp = !s.playerEsp));
                 r.add(toggle("ESP Entidades", "Mobs e animais", () -> s.entityEsp, () -> s.entityEsp = !s.entityEsp));
                 r.add(toggle("ESP Itens", "Itens no chao", () -> s.itemEsp, () -> s.itemEsp = !s.itemEsp));
@@ -173,8 +195,11 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Rastro", "Onde voce andou", () -> s.breadcrumbs, () -> s.breadcrumbs = !s.breadcrumbs));
                 r.add(toggle("Waypoints", "Marcadores (.wp add)", () -> s.waypointMarkers, () -> s.waypointMarkers = !s.waypointMarkers));
                 r.add(toggle("Marcador morte", "Onde voce morreu", () -> s.deathMarker, () -> s.deathMarker = !s.deathMarker));
+                r.add(toggle("Hole ESP", "Buracos seguros (CPvP)", () -> s.holeEsp, () -> s.holeEsp = !s.holeEsp));
+                r.add(slider("Alcance hole", 3, 12, 1, () -> s.holeRange, v -> s.holeRange = v, v -> v + " bl"));
+                r.add(toggle("Logout spots", "Onde jogadores sairam", () -> s.logoutSpots, () -> s.logoutSpots = !s.logoutSpots));
             }
-            case 5 -> {
+            case "HUD" -> {
                 r.add(toggle("FPS", "Quadros por segundo", () -> s.hudFps, () -> s.hudFps = !s.hudFps));
                 r.add(toggle("Ping", "Latencia do servidor", () -> s.hudPing, () -> s.hudPing = !s.hudPing));
                 r.add(toggle("Coordenadas", "Posicao XYZ", () -> s.hudCoords, () -> s.hudCoords = !s.hudCoords));
@@ -188,8 +213,6 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Armadura", "Pecas e durabilidade", () -> s.hudArmor, () -> s.hudArmor = !s.hudArmor));
                 r.add(toggle("Efeitos", "Efeitos de pocao", () -> s.hudEffects, () -> s.hudEffects = !s.hudEffects));
                 r.add(toggle("Inventario", "Itens do inventario", () -> s.hudInventory, () -> s.hudInventory = !s.hudInventory));
-            }
-            case 6 -> {
                 r.add(toggle("Crystals", "Conta seus crystals", () -> s.cntCrystals, () -> s.cntCrystals = !s.cntCrystals));
                 r.add(toggle("Totems", "Conta seus totems", () -> s.cntTotems, () -> s.cntTotems = !s.cntTotems));
                 r.add(toggle("Obsidian", "Conta obsidian", () -> s.cntObsidian, () -> s.cntObsidian = !s.cntObsidian));
@@ -205,7 +228,7 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Aviso armadura", "Durabilidade baixa", () -> s.durabilityWarning,
                         () -> s.durabilityWarning = !s.durabilityWarning));
             }
-            case 7 -> {
+            case "Scanner" -> {
                 r.add(toggle("Base Finder", "Acha bases (pesado)", () -> s.baseFinder, () -> s.baseFinder = !s.baseFinder));
                 r.add(toggle("Chunk Finder", "Chunks com atividade", () -> s.chunkFinder, () -> s.chunkFinder = !s.chunkFinder));
                 r.add(toggle("Amethyst", "Procura ametista", () -> s.amethystScanner, () -> s.amethystScanner = !s.amethystScanner));
@@ -219,7 +242,7 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("HUD ametista", "Lista bases na tela", () -> s.ameHud, () -> s.ameHud = !s.ameHud));
                 r.add(slider("Alcance ametista", 2, 8, 1, () -> s.ameRange, v -> s.ameRange = v, v -> v + " ch"));
             }
-            case 8 -> {
+            case "Extras" -> {
                 r.add(toggle("Auto Tool", "Melhor ferramenta ao minerar", () -> s.autoTool, () -> s.autoTool = !s.autoTool));
                 r.add(toggle("Fast Place", "Poe blocos todo tick", () -> s.fastPlace, () -> s.fastPlace = !s.fastPlace));
                 r.add(toggle("Chest Stealer", "Pega tudo do bau", () -> s.chestStealer, () -> s.chestStealer = !s.chestStealer));
@@ -230,8 +253,12 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Auto Walk", "Anda sozinho pra frente", () -> s.autoWalk, () -> s.autoWalk = !s.autoWalk));
                 r.add(toggle("Auto Gapple", "Come maca com vida baixa", () -> s.autoGapple, () -> s.autoGapple = !s.autoGapple));
                 r.add(slider("Vida do gapple", 4, 16, 2, () -> s.gappleHealth, v -> s.gappleHealth = v, v -> v + " hp"));
+                r.add(toggle("Notifier", "Avisa quem entra/sai", () -> s.notifier, () -> s.notifier = !s.notifier));
+                r.add(toggle("Stash Finder", "Acha chunks cheios de baus", () -> s.stashFinder, () -> s.stashFinder = !s.stashFinder));
+                r.add(slider("Alcance stash", 2, 8, 1, () -> s.stashRange, v -> s.stashRange = v, v -> v + " ch"));
+                r.add(slider("Minimo de baus", 3, 30, 1, () -> s.stashMin, v -> s.stashMin = v, v -> v + " baus"));
             }
-            case 9 -> {
+            case "Build" -> {
                 r.add(toggle("Auto Build", "Constroi o schematic", () -> s.schemBuild, () -> s.schemBuild = !s.schemBuild));
                 r.add(cycle("Arquivo", "Toque p/ proximo arquivo", () -> ZyonSchem.name == null ? "nenhum" : ZyonSchem.name,
                         () -> ZyonData.say(ZyonSchem.loadNext())));
@@ -383,6 +410,7 @@ public final class ZyonScreen extends Screen {
                             sliderSet(row, cx, cw);
                         } else {
                             row.click.run();
+                            if ("Ativos".equals(TABS[tab])) clearAndInit();
                         }
                     })
                     .dimensions(cx, cardY(j), cw, ROW_H - 3).build());

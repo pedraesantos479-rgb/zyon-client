@@ -155,6 +155,25 @@ public final class DiscoverySettings {
     public boolean ameSkipGeode = true;
     public boolean ameHud = true;
 
+    // ---- inspirados no Meteor (atualizacao 17) ----
+    public boolean surround = false;
+    public boolean autoTrap = false;
+    public boolean autoWeb = false;
+    public boolean autoWeapon = false;
+    public boolean autoLog = false;
+    public int autoLogHealth = 6;
+    public boolean spider = false;
+    public boolean parkour = false;
+    public boolean jesus = false;
+    public boolean noWeather = false;
+    public boolean holeEsp = false;
+    public int holeRange = 8;
+    public boolean logoutSpots = false;
+    public boolean notifier = false;
+    public boolean stashFinder = false;
+    public int stashRange = 4;
+    public int stashMin = 5;
+
     public boolean anyScannerEnabled() {
         return baseFinder || chunkFinder || amethystScanner;
     }

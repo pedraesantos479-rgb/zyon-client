@@ -111,6 +111,14 @@ public final class ZyonHud {
         if (s.cntAnchors) cnt.add("Anchors: " + ZyonModules.count(p, Items.RESPAWN_ANCHOR));
         if (s.holeHud) cnt.add("Hole: " + hole(w, p));
         if (s.explosionDmg) cnt.add(explosion(w, p));
+        if (s.stashFinder && !ZyonExtra.stashes.isEmpty()) {
+            cnt.add("Stash:");
+            int k = 0;
+            for (ZyonExtra.Stash st : ZyonExtra.stashes) {
+                if (k++ >= 5) break;
+                cnt.add(st.x() + "," + st.z() + " (" + st.count() + " baus)");
+            }
+        }
         if (s.ameDetect && s.ameHud) {
             int shown = 0;
             for (ZyonAmethyst.Finding f : ZyonAmethyst.findings) {
@@ -283,6 +291,15 @@ public final class ZyonHud {
         if (s.autoWalk) l.add("AutoWalk");
         if (s.autoGapple) l.add("AutoGapple");
         if (s.schemBuild) l.add("AutoBuild");
+        if (s.surround) l.add("Surround");
+        if (s.autoTrap) l.add("AutoTrap");
+        if (s.autoWeb) l.add("AutoWeb");
+        if (s.autoWeapon) l.add("AutoWeapon");
+        if (s.spider) l.add("Spider");
+        if (s.parkour) l.add("Parkour");
+        if (s.jesus) l.add("Jesus");
+        if (s.holeEsp) l.add("HoleESP");
+        if (s.stashFinder) l.add("Stash");
         if (s.ameDetect) l.add("Ametista");
         if (s.xray) l.add("X-Ray");
         if (s.nuker) l.add("Nuker");

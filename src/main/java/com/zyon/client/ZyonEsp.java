@@ -146,7 +146,7 @@ public final class ZyonEsp {
         return 0;
     }
 
-    private static int classify(BlockEntity be) {
+    static int classify(BlockEntity be) {
         if (be instanceof ChestBlockEntity) return 0;
         if (be instanceof EnderChestBlockEntity) return 1;
         if (be instanceof BarrelBlockEntity) return 2;
@@ -167,7 +167,7 @@ public final class ZyonEsp {
         boolean fcRadar = ZyonModules.freecamActive() && s.freecamRadar;
         if (!(fcRadar || s.playerEsp || s.entityEsp || s.itemEsp || s.chestEsp || s.storageEsp
                 || s.nameTags || s.hitboxViz || s.xray || s.waypointMarkers || s.deathMarker
-                || s.trajectories || s.breadcrumbs || s.ameDetect || s.schemGhost)) return;
+                || s.trajectories || s.breadcrumbs || s.ameDetect || s.schemGhost || s.holeEsp || s.logoutSpots)) return;
         if (!mc.options.getPerspective().isFirstPerson()) return;
 
         TextRenderer tr = mc.textRenderer;
@@ -248,6 +248,17 @@ public final class ZyonEsp {
         // detector de ametista (bases)
         if (s.ameDetect && s.ameEsp) {
             for (ZyonAmethyst.Mark m : ZyonAmethyst.marks) drawTarget(ctx, new Box(m.pos()), m.color(), true, s);
+        }
+
+        // buracos seguros (Hole ESP)
+        if (s.holeEsp) {
+            for (ZyonExtra.Hole h : ZyonExtra.holes) drawTarget(ctx, new Box(h.pos()), h.color(), true, s);
+        }
+
+        // onde jogadores sairam do servidor
+        if (s.logoutSpots) {
+            String dimL = w.getRegistryKey().getValue().toString();
+            for (ZyonData.Waypoint wp : ZyonExtra.LOGOUTS) marker(ctx, tr, wp, dimL, lp, 0xFFFBBF24);
         }
 
         // fantasma da construcao (Auto Litematica)
