@@ -4,8 +4,10 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Style;
+import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,28 +19,33 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
+/**
+ * Menu do cliente. As formas sao desenhadas em pixels reais da tela (bordas suaves, sem "serrilhado")
+ * e o texto usa a fonte Poppins (se os arquivos de fonte estiverem no mod).
+ */
 public final class ZyonScreen extends Screen {
-    private static final int HEADER = 38, SIDE = 92, ROW_H = 30, FOOT = 20, TITLE_H = 18;
-    private static final int[] INS = {4, 2, 1, 1};
-    private static final int CARD = 0xFF181A2B;
-    private static final int CARD_HOVER = 0xFF21243C;
-    private static final int OFF = 0xFF3A3F58;
+    private static final int HEADER = 40, SIDE = 96, ROW_H = 30, FOOT = 20, TITLE_H = 20;
+    private static final int CARD = 0xFF1A1C2E;
+    private static final int CARD_HOVER = 0xFF23263D;
+    private static final int OFF = 0xFF3D4260;
     private static final int GREEN = 0xFF34D399;
-    private static final int TEXT = 0xFFEDEFF7;
-    private static final int DIM = 0xFF8089A6;
+    private static final int TEXT = 0xFFF1F3FA;
+    private static final int DIM = 0xFF8B94B3;
     private static final int[] THEMES = {0xFF7C5CFF, 0xFF3B82F6, 0xFF10B981, 0xFFEF4444, 0xFFF59E0B, 0xFFEC4899};
     private static final String[] THEME_NAMES = {"Roxo", "Azul", "Verde", "Vermelho", "Laranja", "Rosa"};
-    private static final String[] TABS = {"Ativos", "Combate", "Crystal", "Jogador", "Mundo", "Visual", "HUD",
-            "Scanner", "Extras", "Build", "Config"};
-    private static final String[] ICONS = {"A", "C", "X", "J", "M", "V", "H", "S", "E", "B", "K"};
+    private static final String[] TABS = {"Ativos", "Combate", "CPvP", "Movimento", "Jogador", "Mundo", "Render",
+            "Camera", "Scanner", "Build", "HUD", "Config"};
+    private static final String[] ICONS = {"A", "C", "X", "M", "J", "W", "R", "V", "S", "B", "H", "K"};
     private static final int[] ICON_COLORS = {0xFF22C55E, 0xFFEF4444, 0xFFF97316, 0xFF34D399, 0xFF22D3EE,
-            0xFF60A5FA, 0xFFFBBF24, 0xFFA78BFA, 0xFFFB7185, 0xFF38BDF8, 0xFF94A3B8};
+            0xFF60A5FA, 0xFFFBBF24, 0xFFF472B6, 0xFFA78BFA, 0xFF38BDF8, 0xFFFB7185, 0xFF94A3B8};
 
     private static int tab = 0;
     private static int page = 0;
 
     private int left, top, W, H;
     private int perCol, perPage, tabStep, tabH;
+    private float sc = 1f;
+    private Style ui = Style.EMPTY;
     private Row activeSlider;
     private int activeCx, activeCw;
     private final Map<String, Float> anim = new HashMap<>();
@@ -115,19 +122,16 @@ public final class ZyonScreen extends Screen {
                 r.add(slider("CPS Clicker", 4, 20, 2, () -> s.autoClickerCps, v -> s.autoClickerCps = v, v -> v + " cps"));
                 r.add(toggle("Aim Assist", "Ajuda a mirar", () -> s.aimAssist, () -> s.aimAssist = !s.aimAssist));
                 r.add(slider("Forca Aim", 5, 50, 5, () -> s.aimStrength, v -> s.aimStrength = v, v -> v + "%"));
+                r.add(toggle("Auto Weapon", "Espada/machado ao bater", () -> s.autoWeapon, () -> s.autoWeapon = !s.autoWeapon));
                 r.add(toggle("Hit Sounds", "Som ao acertar", () -> s.hitSounds, () -> s.hitSounds = !s.hitSounds));
                 r.add(toggle("Mace helper", "Mace na queda no alvo", () -> s.maceHelper, () -> s.maceHelper = !s.maceHelper));
                 r.add(toggle("Wind Charge", "Impulso p/ cima perto", () -> s.windCharge, () -> s.windCharge = !s.windCharge));
                 r.add(toggle("Amigos protegidos", "Nao ataca (.friend add)", () -> s.friendsProtected,
                         () -> s.friendsProtected = !s.friendsProtected));
-                r.add(toggle("Surround", "Obsidian em volta de voce", () -> s.surround, () -> s.surround = !s.surround));
-                r.add(toggle("Auto Trap", "Prende o alvo", () -> s.autoTrap, () -> s.autoTrap = !s.autoTrap));
-                r.add(toggle("Auto Web", "Teia nos pes do alvo", () -> s.autoWeb, () -> s.autoWeb = !s.autoWeb));
-                r.add(toggle("Auto Weapon", "Espada/machado ao bater", () -> s.autoWeapon, () -> s.autoWeapon = !s.autoWeapon));
                 r.add(toggle("Auto Log", "Sai do servidor c/ vida baixa", () -> s.autoLog, () -> s.autoLog = !s.autoLog));
                 r.add(slider("Vida do AutoLog", 2, 10, 1, () -> s.autoLogHealth, v -> s.autoLogHealth = v, v -> v + " hp"));
             }
-            case "Crystal" -> {
+            case "CPvP" -> {
                 r.add(toggle("CPvP Tudo-em-1", "Obsidian + Crystal", () -> s.cpvpAll, () -> s.cpvpAll = !s.cpvpAll));
                 r.add(toggle("Auto Crystal", "Poe e quebra crystals", () -> s.autoCrystal, () -> s.autoCrystal = !s.autoCrystal));
                 r.add(toggle("Auto Obsidian", "Poe a base do crystal", () -> s.autoObsidian, () -> s.autoObsidian = !s.autoObsidian));
@@ -139,24 +143,39 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Auto Totem", "Totem na mao", () -> s.autoTotem, () -> s.autoTotem = !s.autoTotem));
                 r.add(slider("Totem quando", 0, 20, 2, () -> s.totemHealth, v -> s.totemHealth = v,
                         v -> v == 0 ? "sempre" : "<= " + v));
+                r.add(toggle("Surround", "Obsidian em volta de voce", () -> s.surround, () -> s.surround = !s.surround));
+                r.add(toggle("Auto Trap", "Prende o alvo", () -> s.autoTrap, () -> s.autoTrap = !s.autoTrap));
+                r.add(toggle("Auto Web", "Teia nos pes do alvo", () -> s.autoWeb, () -> s.autoWeb = !s.autoWeb));
+                r.add(toggle("Auto Armor", "Veste a melhor peca", () -> s.autoArmor, () -> s.autoArmor = !s.autoArmor));
             }
-            case "Jogador" -> {
+            case "Movimento" -> {
                 r.add(toggle("Auto Sprint", "Corre sozinho", () -> s.autoSprint, () -> s.autoSprint = !s.autoSprint));
                 r.add(toggle("Toggle Sprint", "Sprint travado", () -> s.toggleSprint, () -> s.toggleSprint = !s.toggleSprint));
                 r.add(toggle("Toggle Sneak", "Agachar travado", () -> s.toggleSneak, () -> s.toggleSneak = !s.toggleSneak));
-                r.add(toggle("Auto Eat", "Come com fome", () -> s.autoEat, () -> s.autoEat = !s.autoEat));
-                r.add(toggle("Auto Refill", "Repoe a hotbar", () -> s.autoRefill, () -> s.autoRefill = !s.autoRefill));
-                r.add(toggle("Auto Respawn", "Renasce sozinho", () -> s.autoRespawn, () -> s.autoRespawn = !s.autoRespawn));
-                r.add(toggle("Fullbright", "Ve no escuro", () -> s.fullbright, () -> s.fullbright = !s.fullbright));
-                r.add(toggle("Zoom", "Segure a tecla C", () -> s.zoom, () -> s.zoom = !s.zoom));
-                r.add(toggle("Auto Armor", "Veste a melhor peca", () -> s.autoArmor, () -> s.autoArmor = !s.autoArmor));
+                r.add(toggle("Fly", "Voo (pule=sobe, shift=desce)", () -> s.fly, () -> s.fly = !s.fly));
+                r.add(slider("Velocidade fly", 1, 10, 1, () -> s.flySpeed, v -> s.flySpeed = v, v -> v + "/10"));
+                r.add(toggle("NoFall", "Sem dano de queda", () -> s.noFall, () -> s.noFall = !s.noFall));
                 r.add(toggle("Safe Walk", "Agacha na borda", () -> s.safeWalk, () -> s.safeWalk = !s.safeWalk));
-                r.add(toggle("Anti AFK", "Pula sozinho", () -> s.antiAfk, () -> s.antiAfk = !s.antiAfk));
-                r.add(slider("Intervalo AFK", 10, 120, 10, () -> s.afkSeconds, v -> s.afkSeconds = v, v -> v + " s"));
                 r.add(toggle("Spider", "Sobe paredes", () -> s.spider, () -> s.spider = !s.spider));
                 r.add(toggle("Parkour", "Pula na borda sozinho", () -> s.parkour, () -> s.parkour = !s.parkour));
                 r.add(toggle("Jesus", "Boia na agua", () -> s.jesus, () -> s.jesus = !s.jesus));
-                r.add(toggle("Sem clima", "Sem chuva/trovao", () -> s.noWeather, () -> s.noWeather = !s.noWeather));
+                r.add(toggle("Auto Bridge", "Bloco embaixo na ponte", () -> s.autoBridge, () -> s.autoBridge = !s.autoBridge));
+                r.add(slider("Velocidade ponte", 1, 10, 1, () -> s.bridgeSpeed, v -> s.bridgeSpeed = v, v -> v + "/10"));
+                r.add(toggle("Auto Walk", "Anda sozinho pra frente", () -> s.autoWalk, () -> s.autoWalk = !s.autoWalk));
+            }
+            case "Jogador" -> {
+                r.add(toggle("Auto Eat", "Come com fome", () -> s.autoEat, () -> s.autoEat = !s.autoEat));
+                r.add(toggle("Auto Gapple", "Come maca com vida baixa", () -> s.autoGapple, () -> s.autoGapple = !s.autoGapple));
+                r.add(slider("Vida do gapple", 4, 16, 2, () -> s.gappleHealth, v -> s.gappleHealth = v, v -> v + " hp"));
+                r.add(toggle("Auto Refill", "Repoe a hotbar", () -> s.autoRefill, () -> s.autoRefill = !s.autoRefill));
+                r.add(toggle("Auto Respawn", "Renasce sozinho", () -> s.autoRespawn, () -> s.autoRespawn = !s.autoRespawn));
+                r.add(toggle("Auto Tool", "Melhor ferramenta ao minerar", () -> s.autoTool, () -> s.autoTool = !s.autoTool));
+                r.add(toggle("Fast Place", "Poe blocos todo tick", () -> s.fastPlace, () -> s.fastPlace = !s.fastPlace));
+                r.add(toggle("Chest Stealer", "Pega tudo do bau", () -> s.chestStealer, () -> s.chestStealer = !s.chestStealer));
+                r.add(slider("Velocidade stealer", 1, 10, 1, () -> s.stealerSpeed, v -> s.stealerSpeed = v, v -> v + "/10"));
+                r.add(toggle("Anti AFK", "Pula sozinho", () -> s.antiAfk, () -> s.antiAfk = !s.antiAfk));
+                r.add(slider("Intervalo AFK", 10, 120, 10, () -> s.afkSeconds, v -> s.afkSeconds = v, v -> v + " s"));
+                r.add(toggle("Notifier", "Avisa quem entra/sai", () -> s.notifier, () -> s.notifier = !s.notifier));
             }
             case "Mundo" -> {
                 r.add(toggle("Nuker", "Quebra blocos perto", () -> s.nuker, () -> s.nuker = !s.nuker));
@@ -164,22 +183,12 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Nuker so minerios", "Ignora pedra e terra", () -> s.nukerOres, () -> s.nukerOres = !s.nukerOres));
                 r.add(toggle("Auto ferramenta", "Troca p/ a melhor", () -> s.nukerAutoTool, () -> s.nukerAutoTool = !s.nukerAutoTool));
                 r.add(slider("Blocos por tick", 1, 300, 1, () -> s.nukerPerTick, v -> s.nukerPerTick = v, v -> v + "/tick"));
-                r.add(toggle("Freecam", "Camera livre", () -> s.freecam, () -> s.freecam = !s.freecam));
-                r.add(slider("Velocidade freecam", 1, 10, 1, () -> s.freecamSpeed, v -> s.freecamSpeed = v, v -> v + "/10"));
-                r.add(toggle("Freecam sai no dano", "Volta se o corpo apanhar", () -> s.freecamAutoExit,
-                        () -> s.freecamAutoExit = !s.freecamAutoExit));
-                r.add(toggle("Corpo parado", "Corpo nao gira com o mouse", () -> s.freecamFreezeBody,
-                        () -> s.freecamFreezeBody = !s.freecamFreezeBody));
-                r.add(toggle("Radar inimigos", "ESP e lista no freecam", () -> s.freecamRadar,
-                        () -> s.freecamRadar = !s.freecamRadar));
-                r.add(slider("Alcance radar", 16, 96, 16, () -> s.freecamRadarRange, v -> s.freecamRadarRange = v, v -> v + " bl"));
                 r.add(toggle("X-Ray", "Marca minerios na parede", () -> s.xray, () -> s.xray = !s.xray));
                 r.add(toggle("X-Ray so raros", "Diamante, debris, ouro", () -> s.xrayRare, () -> s.xrayRare = !s.xrayRare));
                 r.add(slider("Alcance X-Ray", 8, 24, 4, () -> s.xrayRange, v -> s.xrayRange = v, v -> v + " bl"));
-                r.add(toggle("Auto Bridge", "Bloco embaixo na ponte", () -> s.autoBridge, () -> s.autoBridge = !s.autoBridge));
-                r.add(slider("Velocidade ponte", 1, 10, 1, () -> s.bridgeSpeed, v -> s.bridgeSpeed = v, v -> v + "/10"));
+                r.add(toggle("Sem clima", "Sem chuva/trovao", () -> s.noWeather, () -> s.noWeather = !s.noWeather));
             }
-            case "Visual" -> {
+            case "Render" -> {
                 r.add(toggle("ESP Jogadores", "Caixa nos jogadores", () -> s.playerEsp, () -> s.playerEsp = !s.playerEsp));
                 r.add(toggle("ESP Entidades", "Mobs e animais", () -> s.entityEsp, () -> s.entityEsp = !s.entityEsp));
                 r.add(toggle("ESP Itens", "Itens no chao", () -> s.itemEsp, () -> s.itemEsp = !s.itemEsp));
@@ -189,15 +198,45 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Name Tags", "Nome, vida e distancia", () -> s.nameTags, () -> s.nameTags = !s.nameTags));
                 r.add(toggle("Hitbox", "Caixa 3D do alvo", () -> s.hitboxViz, () -> s.hitboxViz = !s.hitboxViz));
                 r.add(slider("Alcance ESP", 32, 128, 16, () -> s.espRange, v -> s.espRange = v, v -> v + " bl"));
-                r.add(toggle("HUD modulos", "Lista de ativos", () -> s.hudModules, () -> s.hudModules = !s.hudModules));
-                r.add(toggle("Mira custom", "Mira colorida", () -> s.customCrosshair, () -> s.customCrosshair = !s.customCrosshair));
+                r.add(toggle("Hole ESP", "Buracos seguros (CPvP)", () -> s.holeEsp, () -> s.holeEsp = !s.holeEsp));
+                r.add(slider("Alcance hole", 3, 12, 1, () -> s.holeRange, v -> s.holeRange = v, v -> v + " bl"));
+                r.add(toggle("Logout spots", "Onde jogadores sairam", () -> s.logoutSpots, () -> s.logoutSpots = !s.logoutSpots));
                 r.add(toggle("Trajetoria", "Linha do arremesso", () -> s.trajectories, () -> s.trajectories = !s.trajectories));
                 r.add(toggle("Rastro", "Onde voce andou", () -> s.breadcrumbs, () -> s.breadcrumbs = !s.breadcrumbs));
                 r.add(toggle("Waypoints", "Marcadores (.wp add)", () -> s.waypointMarkers, () -> s.waypointMarkers = !s.waypointMarkers));
                 r.add(toggle("Marcador morte", "Onde voce morreu", () -> s.deathMarker, () -> s.deathMarker = !s.deathMarker));
-                r.add(toggle("Hole ESP", "Buracos seguros (CPvP)", () -> s.holeEsp, () -> s.holeEsp = !s.holeEsp));
-                r.add(slider("Alcance hole", 3, 12, 1, () -> s.holeRange, v -> s.holeRange = v, v -> v + " bl"));
-                r.add(toggle("Logout spots", "Onde jogadores sairam", () -> s.logoutSpots, () -> s.logoutSpots = !s.logoutSpots));
+            }
+            case "Camera" -> {
+                r.add(toggle("Freecam", "Camera livre", () -> s.freecam, () -> s.freecam = !s.freecam));
+                r.add(slider("Velocidade freecam", 1, 10, 1, () -> s.freecamSpeed, v -> s.freecamSpeed = v, v -> v + "/10"));
+                r.add(toggle("Freecam sai no dano", "Volta se o corpo apanhar", () -> s.freecamAutoExit,
+                        () -> s.freecamAutoExit = !s.freecamAutoExit));
+                r.add(toggle("Corpo parado", "Corpo nao gira com o mouse", () -> s.freecamFreezeBody,
+                        () -> s.freecamFreezeBody = !s.freecamFreezeBody));
+                r.add(toggle("Radar inimigos", "ESP e lista no freecam", () -> s.freecamRadar,
+                        () -> s.freecamRadar = !s.freecamRadar));
+                r.add(slider("Alcance radar", 16, 96, 16, () -> s.freecamRadarRange, v -> s.freecamRadarRange = v, v -> v + " bl"));
+                r.add(toggle("Fullbright", "Ve no escuro", () -> s.fullbright, () -> s.fullbright = !s.fullbright));
+                r.add(toggle("Zoom", "Segure a tecla C", () -> s.zoom, () -> s.zoom = !s.zoom));
+                r.add(toggle("Mira custom", "Mira colorida", () -> s.customCrosshair, () -> s.customCrosshair = !s.customCrosshair));
+                r.add(toggle("HUD modulos", "Lista de ativos", () -> s.hudModules, () -> s.hudModules = !s.hudModules));
+            }
+            case "Scanner" -> {
+                r.add(toggle("Base Finder", "Acha bases (pesado)", () -> s.baseFinder, () -> s.baseFinder = !s.baseFinder));
+                r.add(toggle("Chunk Finder", "Chunks com atividade", () -> s.chunkFinder, () -> s.chunkFinder = !s.chunkFinder));
+                r.add(toggle("Amethyst", "Procura ametista", () -> s.amethystScanner, () -> s.amethystScanner = !s.amethystScanner));
+                r.add(cycle("Modo Finder", "Tipo de busca", () -> s.finderMode.name(), s::cycleFinderMode));
+                r.add(cycle("Modo Amethyst", "Tipo de busca", () -> s.amethystMode.name(), s::cycleAmethystMode));
+                r.add(toggle("HUD achados", "Resultados na tela", () -> s.hudFindings, () -> s.hudFindings = !s.hudFindings));
+                r.add(slider("Alcance scanner", 2, 8, 1, () -> s.rangeChunks, v -> s.rangeChunks = v, v -> v + " ch"));
+                r.add(toggle("Detector ametista", "Acha bases por ametista", () -> s.ameDetect, () -> s.ameDetect = !s.ameDetect));
+                r.add(toggle("Ametista ESP", "Marca na tela (paredes)", () -> s.ameEsp, () -> s.ameEsp = !s.ameEsp));
+                r.add(toggle("Ignorar geodes", "So mostra o que nao e natural", () -> s.ameSkipGeode, () -> s.ameSkipGeode = !s.ameSkipGeode));
+                r.add(toggle("HUD ametista", "Lista bases na tela", () -> s.ameHud, () -> s.ameHud = !s.ameHud));
+                r.add(slider("Alcance ametista", 2, 8, 1, () -> s.ameRange, v -> s.ameRange = v, v -> v + " ch"));
+                r.add(toggle("Stash Finder", "Acha chunks cheios de baus", () -> s.stashFinder, () -> s.stashFinder = !s.stashFinder));
+                r.add(slider("Alcance stash", 2, 8, 1, () -> s.stashRange, v -> s.stashRange = v, v -> v + " ch"));
+                r.add(slider("Minimo de baus", 3, 30, 1, () -> s.stashMin, v -> s.stashMin = v, v -> v + " baus"));
             }
             case "HUD" -> {
                 r.add(toggle("FPS", "Quadros por segundo", () -> s.hudFps, () -> s.hudFps = !s.hudFps));
@@ -227,36 +266,6 @@ public final class ZyonScreen extends Screen {
                 r.add(toggle("Aviso totem", "Sem totem na mao", () -> s.totemWarning, () -> s.totemWarning = !s.totemWarning));
                 r.add(toggle("Aviso armadura", "Durabilidade baixa", () -> s.durabilityWarning,
                         () -> s.durabilityWarning = !s.durabilityWarning));
-            }
-            case "Scanner" -> {
-                r.add(toggle("Base Finder", "Acha bases (pesado)", () -> s.baseFinder, () -> s.baseFinder = !s.baseFinder));
-                r.add(toggle("Chunk Finder", "Chunks com atividade", () -> s.chunkFinder, () -> s.chunkFinder = !s.chunkFinder));
-                r.add(toggle("Amethyst", "Procura ametista", () -> s.amethystScanner, () -> s.amethystScanner = !s.amethystScanner));
-                r.add(cycle("Modo Finder", "Tipo de busca", () -> s.finderMode.name(), s::cycleFinderMode));
-                r.add(cycle("Modo Amethyst", "Tipo de busca", () -> s.amethystMode.name(), s::cycleAmethystMode));
-                r.add(toggle("HUD achados", "Resultados na tela", () -> s.hudFindings, () -> s.hudFindings = !s.hudFindings));
-                r.add(slider("Alcance scanner", 2, 8, 1, () -> s.rangeChunks, v -> s.rangeChunks = v, v -> v + " ch"));
-                r.add(toggle("Detector ametista", "Acha bases por ametista", () -> s.ameDetect, () -> s.ameDetect = !s.ameDetect));
-                r.add(toggle("Ametista ESP", "Marca na tela (paredes)", () -> s.ameEsp, () -> s.ameEsp = !s.ameEsp));
-                r.add(toggle("Ignorar geodes", "So mostra o que nao e natural", () -> s.ameSkipGeode, () -> s.ameSkipGeode = !s.ameSkipGeode));
-                r.add(toggle("HUD ametista", "Lista bases na tela", () -> s.ameHud, () -> s.ameHud = !s.ameHud));
-                r.add(slider("Alcance ametista", 2, 8, 1, () -> s.ameRange, v -> s.ameRange = v, v -> v + " ch"));
-            }
-            case "Extras" -> {
-                r.add(toggle("Auto Tool", "Melhor ferramenta ao minerar", () -> s.autoTool, () -> s.autoTool = !s.autoTool));
-                r.add(toggle("Fast Place", "Poe blocos todo tick", () -> s.fastPlace, () -> s.fastPlace = !s.fastPlace));
-                r.add(toggle("Chest Stealer", "Pega tudo do bau", () -> s.chestStealer, () -> s.chestStealer = !s.chestStealer));
-                r.add(slider("Velocidade stealer", 1, 10, 1, () -> s.stealerSpeed, v -> s.stealerSpeed = v, v -> v + "/10"));
-                r.add(toggle("NoFall", "Sem dano de queda", () -> s.noFall, () -> s.noFall = !s.noFall));
-                r.add(toggle("Fly", "Voo (pule=sobe, shift=desce)", () -> s.fly, () -> s.fly = !s.fly));
-                r.add(slider("Velocidade fly", 1, 10, 1, () -> s.flySpeed, v -> s.flySpeed = v, v -> v + "/10"));
-                r.add(toggle("Auto Walk", "Anda sozinho pra frente", () -> s.autoWalk, () -> s.autoWalk = !s.autoWalk));
-                r.add(toggle("Auto Gapple", "Come maca com vida baixa", () -> s.autoGapple, () -> s.autoGapple = !s.autoGapple));
-                r.add(slider("Vida do gapple", 4, 16, 2, () -> s.gappleHealth, v -> s.gappleHealth = v, v -> v + " hp"));
-                r.add(toggle("Notifier", "Avisa quem entra/sai", () -> s.notifier, () -> s.notifier = !s.notifier));
-                r.add(toggle("Stash Finder", "Acha chunks cheios de baus", () -> s.stashFinder, () -> s.stashFinder = !s.stashFinder));
-                r.add(slider("Alcance stash", 2, 8, 1, () -> s.stashRange, v -> s.stashRange = v, v -> v + " ch"));
-                r.add(slider("Minimo de baus", 3, 30, 1, () -> s.stashMin, v -> s.stashMin = v, v -> v + " baus"));
             }
             case "Build" -> {
                 r.add(toggle("Auto Build", "Constroi o schematic", () -> s.schemBuild, () -> s.schemBuild = !s.schemBuild));
@@ -325,7 +334,38 @@ public final class ZyonScreen extends Screen {
 
     public ZyonScreen() { super(Text.literal("Zyon Client")); }
 
-    // ---------- desenho ----------
+    // ---------- fonte ----------
+
+    private static Style loadUiStyle() {
+        try {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            boolean ok = mc.getResourceManager().getResource(Identifier.of("zyon", "font/ui.json")).isPresent()
+                    && mc.getResourceManager().getResource(Identifier.of("zyon", "font/poppins.ttf")).isPresent();
+            if (ok) return Style.EMPTY.withFont(new StyleSpriteSource.Font(Identifier.of("zyon", "ui")));
+        } catch (Throwable ignored) {
+        }
+        return Style.EMPTY;
+    }
+
+    private Text T(String s) { return Text.literal(s).setStyle(ui); }
+    private Text TB(String s) { return Text.literal(s).setStyle(ui.withBold(true)); }
+    private int tw(String s) { return textRenderer.getWidth(T(s)); }
+
+    private void txt(DrawContext ctx, String s, int x, int y, int color) {
+        ctx.drawText(textRenderer, T(s), x, y, color, false);
+    }
+
+    private void txtB(DrawContext ctx, String s, int x, int y, int color) {
+        ctx.drawText(textRenderer, TB(s), x, y, color, false);
+    }
+
+    private String fit(String s, int maxW) {
+        if (tw(s) <= maxW) return s;
+        while (s.length() > 1 && tw(s + "..") > maxW) s = s.substring(0, s.length() - 1);
+        return s + "..";
+    }
+
+    // ---------- formas suaves (pixels reais) ----------
 
     private static int lerp(int a, int b, float t) {
         t = Math.max(0f, Math.min(1f, t));
@@ -340,36 +380,53 @@ public final class ZyonScreen extends Screen {
 
     private int accent() { return THEMES[Math.floorMod(ZyonClient.SETTINGS.guiTheme, THEMES.length)]; }
 
-    /** Retangulo com cantos arredondados. */
-    private void rrect(DrawContext ctx, int x1, int y1, int x2, int y2, int color) {
-        int h = y2 - y1;
-        int r = Math.min(INS.length, h / 2);
-        for (int k = 0; k < r; k++) {
-            int in = INS[k];
-            ctx.fill(x1 + in, y1 + k, x2 - in, y1 + k + 1, color);
-            ctx.fill(x1 + in, y2 - k - 1, x2 - in, y2 - k, color);
+    private void devBegin(DrawContext ctx) {
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1f / sc, 1f / sc);
+    }
+
+    private void devEnd(DrawContext ctx) {
+        ctx.getMatrices().popMatrix();
+    }
+
+    /** Retangulo arredondado com borda suavizada. Coordenadas em unidades do menu; precisa estar entre devBegin/devEnd. */
+    private void rr(DrawContext ctx, float gx1, float gy1, float gx2, float gy2, float gr, int color) {
+        int x1 = Math.round(gx1 * sc), y1 = Math.round(gy1 * sc);
+        int x2 = Math.round(gx2 * sc), y2 = Math.round(gy2 * sc);
+        if (x2 <= x1 || y2 <= y1) return;
+        int r = Math.max(0, Math.min(Math.round(gr * sc), Math.min(x2 - x1, y2 - y1) / 2));
+        if (r <= 1) {
+            ctx.fill(x1, y1, x2, y2, color);
+            return;
         }
+        int a0 = color >>> 24;
         ctx.fill(x1, y1 + r, x2, y2 - r, color);
-    }
-
-    private void gradientPanel(DrawContext ctx, int x, int y, int w, int h, int top, int bottom) {
-        for (int i = 0; i < h; i++) {
-            int in = 0;
-            if (i < INS.length) in = INS[i];
-            else if (i >= h - INS.length) in = INS[h - 1 - i];
-            ctx.fill(x + in, y + i, x + w - in, y + i + 1, lerp(top, bottom, i / (float) h));
+        for (int i = 0; i < r; i++) {
+            double yc = r - i - 0.5;
+            double dx = r - Math.sqrt(Math.max(0.0, (double) r * r - yc * yc));
+            int full = (int) Math.ceil(dx);
+            float frac = (float) (full - dx);
+            ctx.fill(x1 + full, y1 + i, x2 - full, y1 + i + 1, color);
+            ctx.fill(x1 + full, y2 - i - 1, x2 - full, y2 - i, color);
+            if (frac > 0.03f && full >= 1) {
+                int ca = ((int) (a0 * frac) << 24) | (color & 0xFFFFFF);
+                ctx.fill(x1 + full - 1, y1 + i, x1 + full, y1 + i + 1, ca);
+                ctx.fill(x2 - full, y1 + i, x2 - full + 1, y1 + i + 1, ca);
+                ctx.fill(x1 + full - 1, y2 - i - 1, x1 + full, y2 - i, ca);
+                ctx.fill(x2 - full, y2 - i - 1, x2 - full + 1, y2 - i, ca);
+            }
         }
     }
 
-    private int cardW() { return (W - SIDE - 20 - 6) / 2; }
-    private int cardX(int j) { return left + SIDE + 10 + (j / perCol) * (cardW() + 6); }
+    private int cardW() { return (W - SIDE - 24 - 8) / 2; }
+    private int cardX(int j) { return left + SIDE + 12 + (j / perCol) * (cardW() + 8); }
     private int cardY(int j) { return top + HEADER + 8 + TITLE_H + (j % perCol) * ROW_H; }
     private int pages(int n) { return Math.max(1, (n + perPage - 1) / perPage); }
 
     private void sliderSet(Row row, int cx, int cw) {
         MinecraftClient mc = MinecraftClient.getInstance();
         double mx = mc.mouse.getX() * mc.getWindow().getScaledWidth() / (double) mc.getWindow().getWidth();
-        double frac = (mx - (cx + 8)) / (double) (cw - 16);
+        double frac = (mx - (cx + 9)) / (double) (cw - 18);
         frac = Math.max(0.0, Math.min(1.0, frac));
         int steps = Math.max(1, (row.max - row.min) / row.step);
         int idx = (int) Math.round(frac * steps);
@@ -378,14 +435,15 @@ public final class ZyonScreen extends Screen {
 
     @Override
     protected void init() {
-        W = Math.min(440, width - 12);
-        H = Math.min(262, height - 12);
+        ui = loadUiStyle();
+        W = Math.min(450, width - 12);
+        H = Math.min(268, height - 12);
         left = (width - W) / 2;
         top = (height - H) / 2;
         perCol = Math.max(3, (H - HEADER - 8 - TITLE_H - FOOT) / ROW_H);
         perPage = perCol * 2;
-        tabStep = Math.max(16, Math.min(26, (H - HEADER - 14) / TABS.length));
-        tabH = tabStep - 3;
+        tabStep = Math.max(16, Math.min(26, (H - HEADER - 16) / TABS.length));
+        tabH = tabStep - 2;
 
         // botoes invisiveis (so recebem o toque); o visual e desenhado em render()
         for (int i = 0; i < TABS.length; i++) {
@@ -413,14 +471,14 @@ public final class ZyonScreen extends Screen {
                             if ("Ativos".equals(TABS[tab])) clearAndInit();
                         }
                     })
-                    .dimensions(cx, cardY(j), cw, ROW_H - 3).build());
+                    .dimensions(cx, cardY(j), cw, ROW_H - 4).build());
         }
         if (pgs > 1) {
             int fy = top + H - FOOT - 2;
             addDrawableChild(ButtonWidget.builder(Text.empty(), b -> { page = Math.max(0, page - 1); clearAndInit(); })
-                    .dimensions(left + W - 92, fy, 28, 16).build());
+                    .dimensions(left + W - 96, fy, 30, 16).build());
             addDrawableChild(ButtonWidget.builder(Text.empty(), b -> { page = Math.min(pgs - 1, page + 1); clearAndInit(); })
-                    .dimensions(left + W - 40, fy, 28, 16).build());
+                    .dimensions(left + W - 42, fy, 30, 16).build());
         }
     }
 
@@ -436,54 +494,57 @@ public final class ZyonScreen extends Screen {
 
         super.render(ctx, mouseX, mouseY, delta);
 
+        sc = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
         DiscoverySettings S = ZyonClient.SETTINGS;
         int acc = accent();
-        int accL = lerp(acc, 0xFFFFFFFF, 0.4f);
+        int accL = lerp(acc, 0xFFFFFFFF, 0.45f);
         int op = Math.max(40, Math.min(100, S.guiOpacity)) * 255 / 100;
         int x0 = left, y0 = top;
 
-        // sombra, borda de acento e fundo em degrade
-        rrect(ctx, x0 + 2, y0 + 4, x0 + W + 2, y0 + H + 4, 0x55000000);
-        rrect(ctx, x0 - 1, y0 - 1, x0 + W + 1, y0 + H + 1, alpha(acc, 0x70));
-        gradientPanel(ctx, x0, y0, W, H, alpha(0x16162B, op), alpha(0x0A0A13, op));
-
-        // cabecalho
-        ctx.fill(x0 + 6, y0 + HEADER - 1, x0 + W - 6, y0 + HEADER, alpha(acc, 0x99));
-        rrect(ctx, x0 + 12, y0 + 9, x0 + 30, y0 + 27, acc);
-        ctx.drawText(textRenderer, Text.literal("Z").formatted(Formatting.BOLD), x0 + 18, y0 + 14, 0xFFFFFFFF, false);
-        ctx.drawText(textRenderer, Text.literal("ZYON").formatted(Formatting.BOLD), x0 + 38, y0 + 10, 0xFFFFFFFF, false);
-        ctx.drawText(textRenderer, "client 1.21.11", x0 + 38, y0 + 21, DIM, false);
-
+        // ===== painel =====
+        devBegin(ctx);
+        rr(ctx, x0 + 1, y0 + 3, x0 + W + 1, y0 + H + 3, 10, 0x55000000);
+        rr(ctx, x0 - 0.5f, y0 - 0.5f, x0 + W + 0.5f, y0 + H + 0.5f, 10, alpha(acc, 0x88));
+        rr(ctx, x0, y0, x0 + W, y0 + H, 9.5f, alpha(0x11121F, op));
+        rr(ctx, x0 + 6, y0 + HEADER - 0.5f, x0 + W - 6, y0 + HEADER + 0.5f, 0, alpha(acc, 0xAA));
+        rr(ctx, x0 + 12, y0 + 9, x0 + 34, y0 + 31, 6, acc);
         String act = ZyonHud.activeModules(S).size() + " ativos";
-        int aw = textRenderer.getWidth(act) + 14;
-        rrect(ctx, x0 + W - 12 - aw, y0 + 11, x0 + W - 12, y0 + 27, alpha(GREEN, 0x33));
-        ctx.drawText(textRenderer, act, x0 + W - 12 - aw + 7, y0 + 15, GREEN, false);
+        int aw = tw(act) + 16;
+        rr(ctx, x0 + W - 12 - aw, y0 + 12, x0 + W - 12, y0 + 28, 8, alpha(GREEN, 0x33));
+        rr(ctx, x0 + 6, y0 + HEADER + 6, x0 + SIDE, y0 + H - 6, 8, 0x66000000);
+        devEnd(ctx);
 
-        // barra lateral
-        rrect(ctx, x0 + 6, y0 + HEADER + 6, x0 + SIDE, y0 + H - 6, 0x55000000);
+        txtB(ctx, "Z", x0 + 20, y0 + 15, 0xFFFFFFFF);
+        txtB(ctx, "ZYON", x0 + 42, y0 + 11, 0xFFFFFFFF);
+        txt(ctx, "client 1.21.11", x0 + 42, y0 + 23, DIM);
+        txt(ctx, act, x0 + W - 12 - aw + 8, y0 + 16, GREEN);
+
+        // ===== abas =====
         for (int i = 0; i < TABS.length; i++) {
-            int tx = x0 + 8, ty = y0 + HEADER + 10 + i * tabStep, tw = SIDE - 12;
+            int tx = x0 + 8, ty = y0 + HEADER + 10 + i * tabStep, tw0 = SIDE - 12;
             boolean sel = i == tab;
-            boolean hov = mouseX >= tx && mouseX < tx + tw && mouseY >= ty && mouseY < ty + tabH;
-            if (sel) rrect(ctx, tx, ty, tx + tw, ty + tabH, alpha(acc, 0x55));
-            else if (hov) rrect(ctx, tx, ty, tx + tw, ty + tabH, 0x22FFFFFF);
-            if (sel) rrect(ctx, tx, ty + 3, tx + 3, ty + tabH - 3, acc);
+            boolean hov = mouseX >= tx && mouseX < tx + tw0 && mouseY >= ty && mouseY < ty + tabH;
+            devBegin(ctx);
+            if (sel) rr(ctx, tx, ty, tx + tw0, ty + tabH, 6, alpha(acc, 0x55));
+            else if (hov) rr(ctx, tx, ty, tx + tw0, ty + tabH, 6, 0x22FFFFFF);
+            if (sel) rr(ctx, tx, ty + 3, tx + 2.5f, ty + tabH - 3, 1.2f, acc);
             int iy = ty + (tabH - 12) / 2;
-            rrect(ctx, tx + 8, iy, tx + 20, iy + 12, ICON_COLORS[i]);
-            ctx.drawText(textRenderer, ICONS[i], tx + 12, iy + 2, 0xFF0B0B14, false);
-            ctx.drawText(textRenderer, TABS[i], tx + 26, iy + 2, sel ? TEXT : DIM, false);
+            rr(ctx, tx + 8, iy, tx + 20, iy + 12, 4, ICON_COLORS[i]);
+            devEnd(ctx);
+            txtB(ctx, ICONS[i], tx + 11, iy + 2, 0xFF0B0B14);
+            txt(ctx, TABS[i], tx + 25, iy + 2, sel ? TEXT : DIM);
         }
 
-        // titulo da secao
+        // ===== titulo da secao =====
         List<Row> rows = rows();
         int pgs = pages(rows.size());
         if (page >= pgs) page = pgs - 1;
-        int contentX = x0 + SIDE + 10;
-        ctx.drawText(textRenderer, Text.literal(TABS[tab]).formatted(Formatting.BOLD), contentX, y0 + HEADER + 9, TEXT, false);
+        int contentX = x0 + SIDE + 12;
+        txtB(ctx, TABS[tab], contentX, y0 + HEADER + 9, TEXT);
         String cnt = rows.size() + " opcoes";
-        ctx.drawText(textRenderer, cnt, x0 + W - 12 - textRenderer.getWidth(cnt), y0 + HEADER + 9, DIM, false);
+        txt(ctx, cnt, x0 + W - 12 - tw(cnt), y0 + HEADER + 10, DIM);
 
-        // cartoes
+        // ===== cartoes =====
         int cw = cardW();
         int start = page * perPage;
         for (int i = start; i < Math.min(rows.size(), start + perPage); i++) {
@@ -493,64 +554,67 @@ public final class ZyonScreen extends Screen {
             boolean hov = mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + ch;
 
             float target = row.on != null && row.on.getAsBoolean() ? 1f : 0f;
-            String key = tab + ":" + row.name;
+            String key = tab + ":" + i + ":" + row.name;
             float cur = anim.getOrDefault(key, target);
             cur += (target - cur) * 0.35f;
             if (Math.abs(target - cur) < 0.02f) cur = target;
             anim.put(key, cur);
 
-            int base = hov ? CARD_HOVER : CARD;
-            rrect(ctx, cx, cy, cx + cw, cy + ch, lerp(base, acc, 0.16f * cur));
+            devBegin(ctx);
+            rr(ctx, cx, cy, cx + cw, cy + ch, 6, lerp(hov ? CARD_HOVER : CARD, acc, 0.18f * cur));
 
             if (row.geti != null) {
                 int v = row.geti.getAsInt();
-                rrect(ctx, cx, cy + 3, cx + 3, cy + ch - 3, acc);
                 String vs = row.fmt.apply(v);
-                int vw = textRenderer.getWidth(vs);
-                ctx.drawText(textRenderer, textRenderer.trimToWidth(row.name, cw - vw - 24), cx + 9, cy + 4, TEXT, false);
-                ctx.drawText(textRenderer, vs, cx + cw - 9 - vw, cy + 4, accL, false);
-                int tx1 = cx + 9, tx2 = cx + cw - 9, ty = cy + 16;
-                rrect(ctx, tx1, ty, tx2, ty + 6, 0xFF2A2F47);
+                int vw = tw(vs);
+                int tx1 = cx + 9, tx2 = cx + cw - 9, ty = cy + 17;
+                rr(ctx, tx1, ty, tx2, ty + 4, 2, 0xFF2C3150);
                 double frac = (v - row.min) / (double) Math.max(1, row.max - row.min);
-                int kx = tx1 + (int) Math.round(frac * (tx2 - tx1 - 8));
-                if (kx > tx1 + 2) rrect(ctx, tx1, ty, kx + 4, ty + 6, acc);
-                rrect(ctx, kx, ty - 2, kx + 8, ty + 8, 0xFFFFFFFF);
+                float kx = tx1 + (float) (frac * (tx2 - tx1 - 8)) + 4;
+                if (kx > tx1 + 2) rr(ctx, tx1, ty, kx, ty + 4, 2, acc);
+                rr(ctx, kx - 4, ty - 2.5f, kx + 4, ty + 6.5f, 4, 0xFFFFFFFF);
+                devEnd(ctx);
+                txt(ctx, fit(row.name, cw - vw - 28), cx + 9, cy + 3, TEXT);
+                txt(ctx, vs, cx + cw - 9 - vw, cy + 3, accL);
                 continue;
             }
 
-            rrect(ctx, cx, cy + 3, cx + 3, cy + ch - 3, lerp(OFF, GREEN, cur));
             int rightW;
             if (row.on != null) {
-                int px = cx + cw - 9 - 30, py = cy + (ch - 14) / 2;
-                rrect(ctx, px, py, px + 30, py + 14, lerp(0xFF3A3F58, GREEN, cur));
-                int kx = px + 2 + Math.round(16 * cur);
-                rrect(ctx, kx, py + 2, kx + 10, py + 12, 0xFFFFFFFF);
-                rightW = 42;
+                float px = cx + cw - 10 - 28, py = cy + (ch - 14) / 2f;
+                rr(ctx, px, py, px + 28, py + 14, 7, lerp(OFF, GREEN, cur));
+                float kx = px + 2 + 14 * cur;
+                rr(ctx, kx, py + 2, kx + 10, py + 12, 5, 0xFFFFFFFF);
+                rightW = 44;
+                devEnd(ctx);
             } else {
                 String v = row.value.get();
-                int vw = textRenderer.getWidth(v) + 14;
-                int vx = cx + cw - 7 - vw, vy = cy + (ch - 14) / 2;
-                rrect(ctx, vx, vy, vx + vw, vy + 14, alpha(acc, 0x44));
-                ctx.drawText(textRenderer, v, vx + 7, vy + 3, accL, false);
-                rightW = vw + 12;
+                int vw = tw(v) + 14;
+                float vx = cx + cw - 8 - vw, vy = cy + (ch - 15) / 2f;
+                rr(ctx, vx, vy, vx + vw, vy + 15, 7.5f, alpha(acc, 0x44));
+                devEnd(ctx);
+                txt(ctx, v, (int) vx + 7, (int) vy + 3, accL);
+                rightW = vw + 14;
             }
-            int maxText = cw - 12 - rightW;
-            ctx.drawText(textRenderer, textRenderer.trimToWidth(row.name, maxText), cx + 9, cy + 4, TEXT, false);
-            ctx.drawText(textRenderer, textRenderer.trimToWidth(row.desc, maxText), cx + 9, cy + 15, DIM, false);
+            int maxText = cw - 14 - rightW;
+            txt(ctx, fit(row.name, maxText), cx + 10, cy + 3, TEXT);
+            txt(ctx, fit(row.desc, maxText), cx + 10, cy + 14, DIM);
         }
 
-        // rodape
+        // ===== rodape =====
         int fy = y0 + H - FOOT - 2;
-        ctx.drawText(textRenderer, "ESC fecha  |  arraste as barras", contentX, fy + 4, DIM, false);
+        txt(ctx, "ESC fecha  |  arraste as barras", contentX, fy + 3, DIM);
         if (pgs > 1) {
-            boolean h1 = mouseX >= x0 + W - 92 && mouseX < x0 + W - 64 && mouseY >= fy && mouseY < fy + 16;
-            boolean h2 = mouseX >= x0 + W - 40 && mouseX < x0 + W - 12 && mouseY >= fy && mouseY < fy + 16;
-            rrect(ctx, x0 + W - 92, fy, x0 + W - 64, fy + 16, h1 ? alpha(acc, 0x66) : alpha(acc, 0x33));
-            rrect(ctx, x0 + W - 40, fy, x0 + W - 12, fy + 16, h2 ? alpha(acc, 0x66) : alpha(acc, 0x33));
-            ctx.drawText(textRenderer, "<", x0 + W - 80, fy + 4, TEXT, false);
-            ctx.drawText(textRenderer, ">", x0 + W - 28, fy + 4, TEXT, false);
+            boolean h1 = mouseX >= x0 + W - 96 && mouseX < x0 + W - 66 && mouseY >= fy && mouseY < fy + 16;
+            boolean h2 = mouseX >= x0 + W - 42 && mouseX < x0 + W - 12 && mouseY >= fy && mouseY < fy + 16;
+            devBegin(ctx);
+            rr(ctx, x0 + W - 96, fy, x0 + W - 66, fy + 16, 8, h1 ? alpha(acc, 0x77) : alpha(acc, 0x33));
+            rr(ctx, x0 + W - 42, fy, x0 + W - 12, fy + 16, 8, h2 ? alpha(acc, 0x77) : alpha(acc, 0x33));
+            devEnd(ctx);
+            txt(ctx, "<", x0 + W - 83, fy + 3, TEXT);
+            txt(ctx, ">", x0 + W - 29, fy + 3, TEXT);
             String pg = (page + 1) + "/" + pgs;
-            ctx.drawText(textRenderer, pg, x0 + W - 52 - textRenderer.getWidth(pg) / 2, fy + 4, TEXT, false);
+            txt(ctx, pg, x0 + W - 54 - tw(pg) / 2, fy + 3, TEXT);
         }
     }
 
