@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "zyon-client",
+  "version": "${version}",
+  "name": "Zyon Client",
+  "description": "Utility client with ESP, combat helpers, scanners and HUD.",
+  "authors": ["Zyon"],
+  "contact": {},
+  "license": "All Rights Reserved",
+  "icon": "assets/zyon/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.zyon.client.ZyonClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
