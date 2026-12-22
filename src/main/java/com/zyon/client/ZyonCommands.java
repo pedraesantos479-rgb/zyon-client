@@ -12,6 +12,9 @@ import java.util.Locale;
 
 /** Comandos no chat que comecam com ponto: .help .toggle .set .list .friend .wp .profile .save */
 public final class ZyonCommands {
+    /** Pedido para abrir o menu (o chat fecha depois de enviar, entao abrimos no proximo tick). */
+    public static boolean openRequest;
+
     private ZyonCommands() {}
 
     public static void register() {
@@ -44,6 +47,7 @@ public final class ZyonCommands {
         DiscoverySettings s = ZyonClient.SETTINGS;
         MinecraftClient mc = MinecraftClient.getInstance();
         switch (a[0].toLowerCase(Locale.ROOT)) {
+            case "gui", "menu", "abrir" -> openRequest = true;
             case "help" -> help();
             case "list" -> {
                 List<String> names = new ArrayList<>();
@@ -215,6 +219,7 @@ public final class ZyonCommands {
     }
 
     private static void help() {
+        ZyonData.say(".gui = abre o menu (sem precisar de tecla)");
         ZyonData.say(".list  .toggle <modulo>  .set <campo> <n>  .save");
         ZyonData.say(".profile save|load <1-3>  .friend add|del|list <nome>");
         ZyonData.say(".wp add|del|list <nome>");

@@ -46,6 +46,10 @@ public final class ZyonClient implements ClientModInitializer {
                 "key.zyon.fc_down", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, KeyBinding.Category.MISC));
         ClientTickEvents.START_CLIENT_TICK.register(client -> ZyonModules.startTick(client));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (ZyonCommands.openRequest && client.currentScreen == null) {
+                ZyonCommands.openRequest = false;
+                client.setScreen(new ZyonScreen());
+            }
             while (openMenu.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new ZyonScreen());
                 else if (client.currentScreen instanceof ZyonScreen) client.setScreen(null);
